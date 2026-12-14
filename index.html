@@ -60,6 +60,17 @@
       <p id="empty" class="empty"></p>
     </section>
 
+    <section id="message-view" hidden>
+      <form id="message-form">
+        <h2>Anonim mesaj bırak</h2>
+        <p>Adın ve e-postan sorulmaz. Nerede takıldığını ya da neyi eklememi istediğini yaz.</p>
+        <input type="checkbox" name="botcheck" style="display:none" tabindex="-1" autocomplete="off">
+        <label>Mesajın <textarea name="message" rows="5" maxlength="2000" required></textarea></label>
+        <p id="message-status" role="status"></p>
+        <button class="primary">Anonim gönder</button>
+      </form>
+    </section>
+
     <section id="timeline-view" hidden>
       <ol id="timeline"></ol>
       <p id="timeline-empty" class="empty">Henüz bir kartı bitirmedin. Bitirdiklerin ve onlardan ne çıktığı burada görünür.</p>
@@ -71,6 +82,7 @@
     <button type="button" data-view="cards" aria-pressed="true">Kartlar</button>
     <button type="button" id="add-button" aria-label="Kart ekle">+</button>
     <button type="button" data-view="timeline" aria-pressed="false">Ne çıktı?</button>
+    <button type="button" data-view="message" aria-pressed="false">Mesaj</button>
   </nav>
   <script src="app.js"></script>
 </body>

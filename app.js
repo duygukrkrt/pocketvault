@@ -2,6 +2,8 @@ const KEY = 'pocketvault.cards';
 const DAY = 24 * 60 * 60 * 1000;
 const FADE_DAYS = 10;      // bu kadar gün açılmayan kart tamamen solar
 const MAX_SNOOZE = 2;      // bir kart en fazla 2 kez ertelenir
+// Web3Forms anahtarı herkese açık olacak şekilde tasarlanmıştır, repoda durabilir.
+const WEB3FORMS_KEY = '1ca06e03-0379-4da6-ab5d-3c382188f2dd';
 
 const $ = (selector) => document.querySelector(selector);
 const form = $('#add-form');
@@ -171,6 +173,7 @@ function showView(name) {
   showForm(false);
   $('#cards-view').hidden = view !== 'cards';
   $('#timeline-view').hidden = view !== 'timeline';
+  $('#message-view').hidden = view !== 'message';
   document.querySelectorAll('[data-view]').forEach((b) =>
     b.setAttribute('aria-pressed', String(b.dataset.view === view)));
 }
@@ -229,6 +232,41 @@ form.addEventListener('submit', (event) => {
   $('#time-filter').value = '';
   showView('cards');
   update();
+});
+
+// ANONİM MESAJ: yalnızca yazılan metin Web3Forms'a gönderilir
+$('#message-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const messageForm = event.target;
+  const status = $('#message-status');
+  const send = messageForm.querySelector('button');
+  const message = messageForm.elements.message.value.trim();
+
+  if (message.length < 3) {
+    status.textContent = 'Mesaj en az 3 karakter olmalı.';
+    return;
+  }
+  send.disabled = true;
+  status.textContent = 'Gönderiliyor…';
+  try {
+    const response = await fetch('https://api.web3forms.com/submit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({
+        access_key: WEB3FORMS_KEY,
+        subject: 'PocketVault: anonim mesaj',
+        message,
+        botcheck: messageForm.elements.botcheck.checked,
+      }),
+    });
+    const result = await response.json();
+    if (!result.success) throw new Error(result.message);
+    messageForm.reset();
+    status.textContent = 'Mesajın gönderildi.';
+  } catch {
+    status.textContent = 'Gönderilemedi. İnternetini kontrol edip tekrar dene.';
+  }
+  send.disabled = false;
 });
 
 function setDefaultDate() {
