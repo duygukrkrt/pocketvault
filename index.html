@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PocketVault</title>
+  <meta name="description" content="Kaydettiklerini unutturmayan kart kutusu.">
+  <meta property="og:title" content="PocketVault">
+  <meta property="og:description" content="Kaydettiklerini unutturmayan kart kutusu.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%233f5a2a'/><rect x='8' y='9' width='16' height='14' rx='2' fill='%23f1fbc8'/></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>PocketVault</h1>
+  </header>
+
+  <main>
+    <p id="storage-error" class="error" hidden></p>
+
+    <form id="add-form" hidden>
+      <h2>Yeni kart</h2>
+      <label>Başlık <input name="title" maxlength="80" required></label>
+      <label>Neden kaydediyorsun? <input name="reason" maxlength="160" required></label>
+      <label>Link ya da not (isteğe bağlı) <textarea name="body" rows="2"></textarea></label>
+      <div class="row">
+        <label>Alan
+          <select name="space">
+            <option>Ders</option><option>Proje</option><option>Kişisel</option>
+            <option>İlham</option><option>Siber</option>
+          </select>
+        </label>
+        <label>Kaç dakika sürer? <input name="minutes" type="number" min="1" max="600" value="10" required></label>
+        <label>Ne zaman döneceksin? <input name="due" type="date" required></label>
+      </div>
+      <p id="form-error" class="error" role="alert" hidden></p>
+      <div class="actions">
+        <button class="primary">Kartı ekle</button>
+        <button type="button" id="cancel">Vazgeç</button>
+      </div>
+    </form>
+
+    <section id="cards-view">
+      <div class="summary">
+        <div>
+          <h2 id="summary-title"></h2>
+          <p id="summary-note"></p>
+        </div>
+        <div id="ring" role="img"><span></span></div>
+      </div>
+      <ul id="week" aria-label="Önümüzdeki 7 gün"></ul>
+      <div id="spaces"></div>
+      <label class="time">Boş vaktin
+        <select id="time-filter">
+          <option value="">Fark etmez</option><option value="10">10 dakika</option>
+          <option value="30">30 dakika</option><option value="60">1 saat</option>
+        </select>
+      </label>
+      <ul id="card-list"></ul>
+      <p id="empty" class="empty"></p>
+    </section>
+
+    <section id="timeline-view" hidden>
+      <ol id="timeline"></ol>
+      <p id="timeline-empty" class="empty">Henüz bir kartı bitirmedin. Bitirdiklerin ve onlardan ne çıktığı burada görünür.</p>
+    </section>
+  </main>
+
+  <footer>Kartların yalnızca bu tarayıcıda saklanır ve şifrelenmez. Parola ya da kimlik bilgisi yazma.</footer>
+  <nav>
+    <button type="button" data-view="cards" aria-pressed="true">Kartlar</button>
+    <button type="button" id="add-button" aria-label="Kart ekle">+</button>
+    <button type="button" data-view="timeline" aria-pressed="false">Ne çıktı?</button>
+  </nav>
+  <script src="app.js"></script>
+</body>
+</html>
