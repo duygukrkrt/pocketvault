@@ -2,6 +2,10 @@ const KEY = 'pocketvault.cards';
 const DAY = 24 * 60 * 60 * 1000;
 const FADE_DAYS = 10;      // bu kadar gün açılmayan kart tamamen solar
 const MAX_SNOOZE = 2;      // bir kart en fazla 2 kez ertelenir
+const MAX_FILE = 5 * 1024 * 1024;  // karta en fazla 5 MB belge eklenir
+// Yeni sekmede açılması güvenli türler. Diğerleri (örneğin .html) indirilir, çünkü
+// açılırsa içindeki kod sitenin kendi verilerine erişebilir.
+const OPENABLE = /^(application\/pdf|image\/(png|jpe?g|gif|webp)|text\/plain)$/;
 // Web3Forms anahtarı herkese açık olacak şekilde tasarlanmıştır, repoda durabilir.
 const WEB3FORMS_KEY = '1ca06e03-0379-4da6-ab5d-3c382188f2dd';
 
@@ -63,6 +67,45 @@ function update() {
   render();
 }
 
+// BELGE: localStorage yalnızca küçük metin tutar, dosya için IndexedDB kullanılır.
+// Kartta sadece dosya adı durur, dosyanın kendisi IndexedDB'de kartın id'siyle saklanır.
+function withStore(mode, action) {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open('pocketvault.files', 1);
+    open.onerror = () => reject(open.error);
+    open.onupgradeneeded = () => open.result.createObjectStore('files');
+    open.onsuccess = () => {
+      const db = open.result;
+      const tx = db.transaction('files', mode);
+      const request = action(tx.objectStore('files'));
+      tx.oncomplete = () => { db.close(); resolve(request.result); };
+      tx.onerror = tx.onabort = () => { db.close(); reject(tx.error); };
+    };
+  });
+}
+const saveFile = (id, file) => withStore('readwrite', (store) => store.put(file, id));
+const getFile = (id) => withStore('readonly', (store) => store.get(id));
+const deleteFile = (id) => withStore('readwrite', (store) => store.delete(id));
+
+async function openFile(card) {
+  try {
+    const file = await getFile(card.id);
+    if (!file) throw new Error('belge yok');
+    const url = URL.createObjectURL(file);
+    if (OPENABLE.test(file.type)) {
+      if (!window.open(url, '_blank')) alert('Tarayıcı yeni sekmeyi engelledi. Adres çubuğundan izin ver.');
+    } else {
+      const a = el('a');
+      a.href = url;
+      a.download = card.fileName;
+      a.click();
+    }
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch {
+    alert('Belge bulunamadı. Tarayıcı verisi silinmiş ya da kart başka bir tarayıcıdan gelmiş olabilir.');
+  }
+}
+
 // SOLAN KART: açılmayan her gün rengi griye yaklaştırır
 function fade(node, card) {
   const days = Math.floor((Date.now() - card.touchedAt) / DAY);
@@ -95,8 +138,13 @@ function cardNode(card) {
   li.append(el('p', `${card.space} · ${card.minutes} dk · ${age}`, 'meta'));
   li.append(el('p', isDue ? 'Dönme günün geldi' : `Dönüş: ${card.due}`, isDue ? 'due' : 'meta'));
 
+  if (card.fileName) li.append(el('p', `Belge: ${card.fileName}`, 'meta'));
+
   const actions = el('div', '', 'actions');
   actions.append(button('Baktım', () => { card.touchedAt = Date.now(); update(); }));
+  if (card.fileName) {
+    actions.append(button('Belgeyi aç', () => { card.touchedAt = Date.now(); update(); openFile(card); }));
+  }
   actions.append(button('Yaptım', () => finish(card)));
   if (isDue && card.snoozes < MAX_SNOOZE) {
     actions.append(button(`1 gün ertele (${MAX_SNOOZE - card.snoozes} hak)`, () => {
@@ -108,6 +156,7 @@ function cardNode(card) {
   actions.append(button('Sil', () => {
     if (!confirm(`"${card.title}" silinsin mi?`)) return;
     cards = cards.filter((c) => c.id !== card.id);
+    if (card.fileName) deleteFile(card.id).catch(() => {});
     update();
   }));
   li.append(actions);
@@ -244,18 +293,32 @@ function render() {
   $('#timeline-empty').hidden = done.length > 0;
 }
 
-form.addEventListener('submit', (event) => {
+function formError(message) {
+  $('#form-error').textContent = message;
+  $('#form-error').hidden = !message;
+}
+
+form.addEventListener('submit', async (event) => {
   event.preventDefault();
   const data = Object.fromEntries(new FormData(form));
   const title = data.title.trim();
   const reason = data.reason.trim();
-  $('#form-error').hidden = Boolean(title && reason);
-  if (!title || !reason) {
-    $('#form-error').textContent = 'Başlık ve sebep boş olamaz.';
-    return;
+  const file = data.file && data.file.size ? data.file : null;
+  if (!title || !reason) return formError('Başlık ve sebep boş olamaz.');
+  if (file && file.size > MAX_FILE) return formError('Belge 5 MB sınırını aşıyor. Daha küçük bir dosya seç.');
+  formError('');
+
+  const id = Date.now().toString(36) + Math.random().toString(36).slice(2);
+  if (file) {
+    try {
+      await saveFile(id, file);
+    } catch {
+      return formError('Belge kaydedilemedi. Tarayıcın izin vermiyor olabilir; belgesiz eklemeyi dene.');
+    }
   }
   cards.push({
-    id: Date.now().toString(36) + Math.random().toString(36).slice(2),
+    id,
+    fileName: file ? file.name : '',
     title, reason,
     body: data.body.trim(),
     space: data.space,

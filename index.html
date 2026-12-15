@@ -23,6 +23,7 @@
       <label>Başlık <input name="title" maxlength="80" required></label>
       <label>Neden kaydediyorsun? <input name="reason" maxlength="160" required></label>
       <label>Link ya da not (isteğe bağlı) <textarea name="body" rows="2"></textarea></label>
+      <label>Belge (isteğe bağlı, en fazla 5 MB) <input name="file" type="file"></label>
       <div class="row">
         <label>Alan
           <select name="space">
@@ -80,7 +81,7 @@
     </section>
   </main>
 
-  <footer>Kartların yalnızca bu tarayıcıda saklanır ve şifrelenmez. Parola ya da kimlik bilgisi yazma.</footer>
+  <footer>Kartların ve belgelerin yalnızca bu tarayıcıda saklanır ve şifrelenmez. Parola ya da kimlik bilgisi içeren belge ekleme.</footer>
   <nav>
     <button type="button" data-view="cards" aria-pressed="true">Kartlar</button>
     <button type="button" id="add-button" aria-label="Kart ekle">+</button>
