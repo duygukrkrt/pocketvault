@@ -36,6 +36,8 @@ ul, ol { list-style: none; padding: 0; }
 #spaces button[aria-pressed="true"] { border-color: var(--accent); }
 #spaces span { font-size: .8rem; }
 
+#cards-view.searching :is(.summary, #week, #spaces, .time) { display: none; }
+
 .card { margin-bottom: 12px; border-left: 8px solid var(--sage); overflow-wrap: anywhere; }
 .card p { margin: 4px 0; }
 .meta, .empty, footer { font-size: .8rem; color: #4d5a43; }

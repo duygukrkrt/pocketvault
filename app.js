@@ -178,6 +178,45 @@ function showView(name) {
     b.setAttribute('aria-pressed', String(b.dataset.view === view)));
 }
 
+// AKILLI ARAMA: "geçen hafta web proje" gibi bir cümleyi tarih ve kelimelere ayırır
+const SKIP = ['kaydettiğim', 'eklediğim', 'bul', 'göster', 'kart', 'kartı', 'kartları'];
+const lower = (text) => text.toLocaleLowerCase('tr');
+
+function dateRange(query) {
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  const todayStart = start.getTime();
+  const monday = todayStart - ((start.getDay() + 6) % 7) * DAY;
+  const ranges = {
+    'geçen hafta': [monday - 7 * DAY, monday],
+    'bu hafta': [monday, Infinity],
+    'bugün': [todayStart, Infinity],
+    'dün': [todayStart - DAY, todayStart],
+  };
+  const phrase = Object.keys(ranges).find((p) => ` ${query} `.includes(` ${p} `));
+  if (!phrase) return { text: query, from: 0, to: Infinity };
+  const [from, to] = ranges[phrase];
+  return { text: query.replace(phrase, ''), from, to };
+}
+
+function search(query) {
+  const { text, from, to } = dateRange(lower(query));
+  // Türkçe ekler yüzünden her kelimenin yalnızca ilk 4 harfine bakılır
+  const words = text.split(/\s+/).filter((w) => w && !SKIP.includes(w)).map((w) => w.slice(0, 4));
+  return cards.filter((c) => {
+    const added = c.createdAt || c.touchedAt;
+    const haystack = lower([c.title, c.reason, c.body, c.space, c.outcome || ''].join(' '));
+    return added >= from && added < to && words.every((w) => haystack.includes(w));
+  });
+}
+
+function doneNode(card) {
+  const li = el('li', '', 'card');
+  li.append(el('p', `${new Date(card.doneAt).toLocaleDateString('tr-TR')} · bitti`, 'meta'));
+  li.append(el('h2', card.title), el('p', card.outcome));
+  return li;
+}
+
 function render() {
   const space = activeSpace;
   const limit = Number($('#time-filter').value) || Infinity;
@@ -191,18 +230,17 @@ function render() {
   renderSummary(open);
   renderWeek(open);
   renderSpaces(open);
-  $('#card-list').replaceChildren(...visible.map(cardNode));
-  $('#empty').textContent = visible.length ? ''
+  const query = $('#search').value.trim();
+  const shown = query ? search(query) : visible;
+  $('#cards-view').classList.toggle('searching', Boolean(query));
+  $('#card-list').replaceChildren(...shown.map((c) => (c.doneAt ? doneNode(c) : cardNode(c))));
+  $('#empty').textContent = shown.length ? ''
+    : query ? 'Aramana uyan kart yok.'
     : open.length ? 'Bu filtreye uyan kart yok.'
     : 'Henüz kart yok. İlk kartını + ile ekle.';
 
   const done = cards.filter((c) => c.doneAt).sort((a, b) => b.doneAt - a.doneAt);
-  $('#timeline').replaceChildren(...done.map((c) => {
-    const li = el('li', '', 'card');
-    li.append(el('p', new Date(c.doneAt).toLocaleDateString('tr-TR'), 'meta'));
-    li.append(el('h2', c.title), el('p', c.outcome));
-    return li;
-  }));
+  $('#timeline').replaceChildren(...done.map(doneNode));
   $('#timeline-empty').hidden = done.length > 0;
 }
 
@@ -223,6 +261,7 @@ form.addEventListener('submit', (event) => {
     space: data.space,
     minutes: Number(data.minutes),
     due: data.due,
+    createdAt: Date.now(),
     touchedAt: Date.now(),
     snoozes: 0,
   });
@@ -230,6 +269,7 @@ form.addEventListener('submit', (event) => {
   setDefaultDate();
   activeSpace = '';
   $('#time-filter').value = '';
+  $('#search').value = '';
   showView('cards');
   update();
 });
@@ -281,6 +321,7 @@ $('#add-button').addEventListener('click', () => {
   showForm(true);
 });
 $('#cancel').addEventListener('click', () => showForm(false));
+$('#search').addEventListener('input', render);
 $('#time-filter').addEventListener('change', render);
 
 setDefaultDate();
