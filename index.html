@@ -47,6 +47,12 @@
       <label>Neden kaydediyorsun? <input name="reason" maxlength="160" required autocomplete="off"></label>
       <label>Link ya da not <span class="opt">isteğe bağlı</span> <textarea name="body" rows="3" maxlength="5000"></textarea></label>
       <div id="suggest" class="suggest" role="status" hidden></div>
+      <label>Son durum <span class="opt">isteğe bağlı, nerede kaldın?</span>
+        <input name="lastState" maxlength="160" autocomplete="off" placeholder="Giriş sayfası bitti">
+      </label>
+      <label>Sıradaki adım <span class="opt">isteğe bağlı</span>
+        <input name="nextStep" maxlength="160" autocomplete="off" placeholder="Form doğrulamasını yaz">
+      </label>
       <label>Belge <span class="opt">isteğe bağlı, en fazla 5 MB</span> <input name="file" type="file">
         <small class="meta">PDF ve resimler yeni sekmede açılır, diğer dosyalar (örneğin .pptx) indirilir.</small>
       </label>
@@ -98,6 +104,14 @@
             <p id="home-lead" class="hero-lead"></p>
           </div>
           <ul id="home-figures" class="figures" aria-label="Genel durum"></ul>
+          <section class="home-week">
+            <div class="section-head">
+              <h2 class="section-title">Bu hafta</h2>
+              <button type="button" id="home-report" class="ghost small">Haftanın özeti</button>
+            </div>
+            <p id="home-week-note" class="week-note"></p>
+            <ul id="home-week" class="week" aria-label="Önümüzdeki 7 gün"></ul>
+          </section>
           <section class="home-spaces">
             <div class="section-head">
               <h2 class="section-title">Biriktirdiklerin</h2>
@@ -107,6 +121,13 @@
           </section>
         </div>
         <div class="home-col">
+          <section id="resume" class="resume" hidden>
+            <div class="section-head">
+              <h2 class="section-title">Kaldığın yerden devam et</h2>
+            </div>
+            <ul id="resume-list" class="resume-list"></ul>
+            <p id="resume-hint" class="meta" hidden>Bir karta "Son durum" ve "Sıradaki adım" yazarsan, buradan kaldığın yerden devam edersin.</p>
+          </section>
           <section id="discover" class="discover" hidden>
             <h2 class="discover-head">Bugün sana bunu hatırlatalım</h2>
             <p id="discover-lead" class="discover-lead"></p>
@@ -200,6 +221,19 @@
         <ul id="report-stats" class="stats"></ul>
         <p id="report-note" class="meta"></p>
       </section>
+      <section id="memory" class="panel memory">
+        <h2>Hafıza raporun</h2>
+        <p id="memory-lead" class="meta"></p>
+        <ul id="memory-insights" class="insights"></ul>
+        <div id="memory-spaces" hidden>
+          <h3>Alanlara göre hatırlama</h3>
+          <ul id="memory-bars" class="bars"></ul>
+        </div>
+        <div id="memory-actions" class="actions" hidden>
+          <button type="button" id="memory-copy">Raporu kopyala</button>
+        </div>
+        <p id="memory-status" class="meta" role="status"></p>
+      </section>
       <h2 class="section-title">Ne çıktı?</h2>
       <ol id="timeline" class="cards"></ol>
       <p id="timeline-empty" class="empty">Henüz bir kartı bitirmedin. Bitirdiklerin ve onlardan ne çıktığı burada görünür.</p>
@@ -256,7 +290,7 @@
       </form>
 
       <p class="meta about">Kısayollar: <kbd>/</kbd> ara, <kbd>N</kbd> yeni kart.</p>
-      <p class="meta about">Saklıca 2.3 · Kartların ve belgelerin yalnızca bu tarayıcıda saklanır ve şifrelenmez. Parola ya da kimlik bilgisi içeren belge ekleme.</p>
+      <p class="meta about">Saklıca 2.4 · Kartların ve belgelerin yalnızca bu tarayıcıda saklanır ve şifrelenmez. Parola ya da kimlik bilgisi içeren belge ekleme.</p>
     </section>
   </main>
 

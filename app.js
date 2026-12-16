@@ -20,6 +20,7 @@
 
   let activeSpace = '';   // boşsa bütün alanlar
   let view = 'home';
+  let discoverSkip = 0;   // "Başka birini göster" sayacı; sayfa yenilenince sıfırlanır
   let editing = null; // düzenlenen kart (yoksa yeni kart formu)
   let needsSave = false;
   let selecting = false;   // toplu seçim modu
@@ -311,6 +312,19 @@
     return row;
   }
 
+  // Son durum ve sıradaki adım (Nerede kalmıştım?)
+  function progressNode(card) {
+    if (!card.lastState && !card.nextStep) return null;
+    const box = el('div', '', 'progress');
+    for (const [label, text] of [['Son durum', card.lastState], ['Sıradaki adım', card.nextStep]]) {
+      if (!text) continue;
+      const line = el('p');
+      line.append(el('strong', `${label}: `), document.createTextNode(text));
+      box.append(line);
+    }
+    return box;
+  }
+
   function cardNode(card, now) {
     if (PV.isOpen(card) && PV.isLocked(card, now)) return capsuleNode(card, now);
     if (PV.isReview(card)) return reviewNode(card, now);
@@ -320,6 +334,8 @@
     li.append(el('h2', card.title), el('p', `Neden: ${card.reason}`));
     const body = bodyNode(card);
     if (body) li.append(body);
+    const progress = progressNode(card);
+    if (progress) li.append(progress);
     const badges = badgesNode(card, now);
     if (badges) li.append(badges);
     li.append(metaLine(card, now), dueNode(card, now));
@@ -485,6 +501,43 @@
   }
 
   // HAFTALIK ÖZET: son 7 günün sayıları, kullanıcının kendi kartlarından hesaplanır
+  // KİŞİSEL HAFIZA RAPORU: yalnızca bu tarayıcıdaki kartlardan hesaplanır, hiçbir yere gönderilmez
+  let memoryReport = null;
+
+  function renderMemory(now) {
+    const r = PV.memoryReport(cards, now);
+    memoryReport = r;
+    $('#memory-lead').textContent = r.enough
+      ? 'Bitirdiğin kartlardan ve tekrar sonuçlarından hesaplandı. Hiçbir yere gönderilmez.'
+      : `Rapor için biraz daha kullan: ${r.events} / ${r.needed} işlem. Bitirdiğin her kart ve yaptığın her tekrar bir işlem sayılır. Örnek kartlar sayılmaz.`;
+    $('#memory-insights').replaceChildren(...r.insights.map((line) => el('li', line)));
+    $('#memory-spaces').hidden = !r.enough || !r.bySpace.length;
+    $('#memory-actions').hidden = !r.enough;
+    $('#memory-bars').replaceChildren(...r.bySpace.map((s) => {
+      const li = tagSpace(el('li', '', 'bar-row'), s.space);
+      const track = el('span', '', 'track');
+      const fill = el('i');
+      fill.style.setProperty('--w', `${s.rate === null ? 0 : s.rate}%`);
+      track.append(fill);
+      track.setAttribute('aria-hidden', 'true');
+      li.append(el('span', s.space, 'label'), track,
+        el('span', s.rate === null ? 'veri az' : `%${s.rate}`, 'value'));
+      li.setAttribute('aria-label', s.rate === null
+        ? `${s.space}: henüz yeterli tekrar yok`
+        : `${s.space}: %${s.rate} hatırlama, ${s.reviews} tekrar`);
+      return li;
+    }));
+  }
+
+  $('#memory-copy').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(PV.memoryReportMarkdown(memoryReport, Date.now()));
+      $('#memory-status').textContent = 'Rapor kopyalandı (Markdown). İstediğin yere yapıştırabilirsin.';
+    } catch {
+      $('#memory-status').textContent = 'Kopyalanamadı. Tarayıcı panoya erişimi engelliyor olabilir.';
+    }
+  });
+
   function renderReport(now) {
     const r = PV.weeklyReport(cards, now);
     const tiles = [
@@ -509,14 +562,26 @@
     $('#report-note').textContent = r.hasData ? notes.join(' ') : 'Bu hafta henüz veri yok. Kart bitirdikçe ve tekrar yaptıkça burada görünür.';
   }
 
+  // Önümüzdeki 7 gün: kartlar ekranındaki ve ana sayfadaki şerit aynı veriyi gösterir.
   function renderWeek(now) {
-    $('#week').replaceChildren(...PV.weekStrip(cards, now).map((day, i) => {
-      const li = el('li', '', i === 0 ? 'now' : '');
-      const name = new Date(PV.dateKeyToMs(day.date)).toLocaleDateString('tr-TR', { weekday: 'short' });
-      li.append(el('span', name), el('strong', day.date.slice(8)), el('small', day.count ? String(day.count) : '–'));
-      li.setAttribute('aria-label', `${fmtDate(day.date)}: ${day.count} kart`);
-      return li;
-    }));
+    const days = PV.weekStrip(cards, now);
+    for (const target of ['#week', '#home-week']) {
+      $(target).replaceChildren(...days.map((day, i) => {
+        const li = el('li', '', i === 0 ? 'now' : '');
+        const name = new Date(PV.dateKeyToMs(day.date)).toLocaleDateString('tr-TR', { weekday: 'short' });
+        li.append(el('span', name), el('strong', day.date.slice(8)), el('small', day.count ? String(day.count) : '–'));
+        li.setAttribute('aria-label', `${fmtDate(day.date)}: ${day.count} kart`);
+        return li;
+      }));
+    }
+    const r = PV.weeklyReport(cards, now);
+    const parts = [];
+    if (r.finished) parts.push(`${r.finished} kart bitirdin`);
+    if (r.rate !== null) parts.push(`tekrarların %${r.rate}'ini hatırladın`);
+    if (r.added) parts.push(`${r.added} kart ekledin`);
+    $('#home-week-note').textContent = parts.length
+      ? `Son 7 günde ${parts.join(', ')}.`
+      : 'Son 7 günde henüz bir şey yok. Kart bitirdikçe ve tekrar yaptıkça burada görünür.';
   }
 
   // ALANLAR: kutuya basınca o alan filtrelenir, tekrar basınca filtre kalkar
@@ -553,6 +618,7 @@
     renderSpaceManager();
     renderHome(now, g);
     renderReport(now);
+    renderMemory(now);
     for (const id of selected) if (!cards.some((c) => c.id === id)) selected.delete(id);
     $('#cards-view').classList.toggle('searching', Boolean(query));
     $('#cards-view').classList.toggle('selecting', selecting);
@@ -588,8 +654,29 @@
   /* ---------- Ana sayfa ---------- */
 
   // BUGÜNÜN KEŞFİ: unutulmaya yüz tutmuş bir kart; seçim günün tarihine bağlı, yenilemeyle değişmez.
+  // NEREDE KALMIŞTIM?: notu olan kartlar; dokununca düzenleme formu "Sıradaki adım" alanında açılır
+  function renderResume(now) {
+    const items = PV.resumeList(cards, now);
+    const anyOpen = cards.some((c) => PV.isOpen(c) && !PV.isLocked(c, now));
+    $('#resume').hidden = !items.length && !anyOpen;
+    $('#resume-hint').hidden = items.length > 0;
+    $('#resume-list').replaceChildren(...items.map((card) => {
+      const li = tagSpace(el('li', '', 'resume-item'), card.space);
+      li.append(el('h3', card.title));
+      const progress = progressNode(card);
+      if (progress) li.append(progress);
+      li.append(el('p', `${card.space} · ${ageText(card, now)}`, 'meta'));
+      li.append(actionRow(button('Durumu güncelle', () => {
+        showView('cards');
+        showForm(true, card);
+        form.elements.nextStep.focus();
+      }, 'primary small')));
+      return li;
+    }));
+  }
+
   function renderDiscover(now) {
-    const pick = PV.discover(cards, now);
+    const pick = PV.discover(cards, now, discoverSkip);
     $('#discover').hidden = !pick;
     if (!pick) return;
     const { card, kind } = pick;
@@ -605,13 +692,20 @@
     if (kind === 'done') {
       body.append(el('blockquote', card.outcome, 'quote'));
       body.append(el('p', `${PV.dayDiff(card.doneAt, now)} gün önce bitirdin.`, 'meta'));
-      actions.replaceChildren(button('Bitirdiklerime git', () => showView('timeline')));
+      actions.replaceChildren(button('Bitirdiklerime git', () => showView('timeline')), moreButton(pick.total));
       return;
     }
     body.append(el('p', `Neden: ${card.reason}`), el('span', ageText(card, now), 'chip'));
     actions.replaceChildren(kind === 'archived'
       ? button('Geri al', () => { PV.restore(card); update(); }, 'primary')
-      : button('Tozunu al', () => { PV.touch(card); update(); }, 'primary'));
+      : button('Tozunu al', () => { PV.touch(card); update(); }, 'primary'), moreButton(pick.total));
+  }
+
+  // Tek aday varsa gösterilecek başka kart yoktur
+  function moreButton(total) {
+    const b = button('Başka birini göster', () => { discoverSkip += 1; render(); }, 'ghost');
+    b.hidden = total < 2;
+    return b;
   }
 
   function renderHome(now, g) {
@@ -642,6 +736,7 @@
       return row;
     }).map((row) => { const li = el('li'); li.append(row); return li; }));
 
+    renderResume(now);
     renderDiscover(now);
 
     const next = g.list.slice(0, 3);
@@ -694,6 +789,8 @@
       f.title.value = card.title;
       f.reason.value = card.reason;
       f.body.value = card.body;
+      f.lastState.value = card.lastState;
+      f.nextStep.value = card.nextStep;
       f.space.value = card.space;
       f.minutes.value = card.minutes;
       f.energy.value = card.energy;
@@ -811,6 +908,8 @@
     const card = PV.normalizeCard({
       id, title, reason,
       body: data.body.trim(),
+      lastState: data.lastState,
+      nextStep: data.nextStep,
       space: spaces.some((s) => s.name === data.space) ? data.space : spaces[0].name,
       minutes: Number(data.minutes),
       energy: data.energy,
@@ -1183,6 +1282,7 @@
   }
 
   $('#add-space').addEventListener('click', addNewSpace);
+  $('#home-report').addEventListener('click', () => showView('timeline'));
   $('#edit-spaces').addEventListener('click', () => { showView('more'); $('#spaces-panel').scrollIntoView(); });
 
   /* ---------- Toplu işlem ---------- */

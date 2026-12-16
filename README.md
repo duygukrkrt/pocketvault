@@ -15,8 +15,17 @@ Kaydettiğini unutan öğrenciler için bir kart kutusu. Unutulan kartları solu
 **Ana sayfa**
 - **Bugün nereden devam ediyoruz?:** Bugün bekleyen kart sayısı, sınava kalan gün, raftaki ve biten kartların sayacı, alanlara göre kutular (bir kutuya dokununca o alanın kartları açılır).
 - **Bugün sana bunu hatırlatalım:** Her gün tek bir eski kart seçilir: tozlanmış, arşive kalkmış ya da uzun zaman önce bitirilmiş. Gün içinde aynı kart kalır.
+- **Kaldığın yerden devam et:** Kartlara isteğe bağlı "Son durum" ve "Sıradaki adım" yazabilirsin (örneğin "Giriş sayfası bitti" / "Form doğrulamasını yaz"). Notu olan açık kartlar, en son dokunduğun başta olmak üzere ana sayfada listelenir; "Durumu güncelle" düzenleme formunu sıradaki adım alanında açar. Not kartta da görünür ve aramada bulunur. Kilitli kapsülün notu açılana kadar hiçbir yerde görünmez.
+- **Bu hafta:** Ana sayfada son 7 günün tek cümlelik özeti ve önümüzdeki 7 günün şeridi (telefonda da). "Haftanın özeti" ayrıntıya götürür.
+- **Başka birini göster:** Günün keşif kartında birden çok aday varsa her basışta bir sonrakine geçilir, sona gelince başa dönülür.
 - **Klavye kısayolları:** `/` aramaya, `N` yeni karta götürür.
 - **Kendi alanların:** "Biriktirdiklerin" yanındaki "Alanları düzenle" ile (ya da Daha fazla > Alanlarım) alan ekler, adını, rengini ve simgesini değiştirir, sıralar ya da silersin. En fazla 8 alan olur; 8 renk ve 14 simge seçilir. Adı değişen alanın bütün kartları yeni adı alır; alan silinirken kartlar seçtiğin başka alana taşınır, hiçbir kart kaybolmaz. Otomatik alan önerisi, adı değişmiş alana simgesi üzerinden ulaşır (örneğin kalkan simgeli alan "Siber" önerilerini alır). Alanlar yedeğe girer.
+
+**Kişisel hafıza raporu** (Ne çıktı? ekranı)
+- Bitirdiğin kartlardan ve tekrar sonuçlarından hesaplanır: genel hatırlama oranı, en çok unuttuğun ve en iyi hatırladığın alan, en çok çalıştığın gün, bir kartı kaç günde bitirdiğin, kartlarının ne kadarının tozlandığı, son 4 hafta. Ayrı bir kayıt tutulmaz, eski kullanıcılarda da hemen çalışır.
+- En az 10 işlem (bitirilen kart + yapılan tekrar) gerekir; azsa "biraz daha kullan" der. Örnek kartlar sayılmaz. Bir alanda oran için en az 3 tekrar aranır.
+- "Raporu kopyala" Markdown verir; yalnızca toplamlar içerir, kart başlığı ya da içeriği içermez. Hiçbir şey sunucuya gönderilmez.
+- Sınır: silinen kartlar ve kart başına son 50 tekrar dışında kalır.
 
 **Unutmaya karşı**
 - **Solan kartlar:** Açılmayan her gün kart biraz daha gri olur. 10 günü geçen kart **Tozlu Raf**'a düşer, "Tozunu al" ile geri döner, 30 günde arşivlenir.
@@ -93,11 +102,10 @@ Mantık, arayüzden ayrı tutuldu ki zamana bağlı kurallar (solma, tekrar, sı
 
 ## Yol haritası
 
-Sıradaki sürümde (2.3):
-- [ ] "Nerede kalmıştım?": proje kartlarında son durum ve sıradaki adım
-- [ ] Kişisel hafıza raporu: etkinlik takvimi, alan karşılaştırması, en zor konular
+Sıradaki sürümde (2.5):
 - [ ] Kartlar arası bağlantı ve "bu bir soru doğurdu mu?" zincirleme kart
 - [ ] Bilgi haritası: kartların ve bağlantıların ağ görünümü
+- [ ] Biten ve tekrar bekleyen kartları düzenleme
 
 Daha sonra:
 - [ ] PDF ve görsellerden metin çıkarma (OCR) ile aramaya katma

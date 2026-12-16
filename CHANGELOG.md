@@ -1,5 +1,13 @@
 # Değişiklik günlüğü
 
+## 2.4.0
+- **Nerede kalmıştım?:** kartta "Son durum" ve "Sıradaki adım". Ana sayfada "Kaldığın yerden devam et" listesi, kartta not bloğu, aramada bulunur. Kilitli kapsülün notu gizli kalır.
+- **Başka birini göster:** günün keşif kartında sıradaki aday.
+- **Ana sayfada haftalık özet:** son 7 günün cümlesi ve 7 günlük şerit (telefonda da görünür).
+- **Kişisel hafıza raporu:** alana göre hatırlama, en çok çalışılan gün, ortanca bitirme süresi, tozlanma payı, son 4 hafta; Markdown olarak kopyalanır. Mevcut kart geçmişinden hesaplanır, yeni depolama yok.
+- Depolama biçimi ve yedekler değişmedi; eski kartlar notsuz açılır.
+- Birim testleri 75, tarayıcı testleri 66.
+
 ## 2.3.0
 - **Kendi alanların:** alan adı, rengi ve simgesi kullanıcıya ait. Ekle, düzenle, sırala, sil (en fazla 8 alan, 8 renk, 14 simge). Ana sayfadaki kutular alanın rengini taşır.
 - Alan adı değişince kartlar yeni adı alır; alan silinirken kartlar seçilen alana taşınır.

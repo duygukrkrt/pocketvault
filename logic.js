@@ -24,6 +24,7 @@
   const SPACE_ICONS = ['book', 'code', 'user', 'bulb', 'shield', 'briefcase', 'heart', 'star', 'home', 'music', 'camera', 'plane', 'dumbbell', 'wallet'];
   const MAX_SPACES = 8;
   const MAX_SPACE_NAME = 20;
+  const MAX_NOTE = 160;   // son durum ve sıradaki adım uzunluğu
   const ENERGIES = { low: 'Yorgunum', focus: 'Odaklıyım', curious: 'Meraklıyım' };
   const MAX_TAGS = 5;          // bir kartta en fazla 5 etiket
   const MAX_TAG_LENGTH = 24;
@@ -235,6 +236,8 @@
       space: data.space, minutes: Number(data.minutes), energy: data.energy,
       due: clampDue(data.due, unlockAt, examAt), unlockAt, examAt,
       tags: parseTags(data.tags),
+      lastState: data.lastState === undefined ? card.lastState : data.lastState,
+      nextStep: data.nextStep === undefined ? card.nextStep : data.nextStep,
       fileName: data.fileName === undefined ? card.fileName : data.fileName,
       touchedAt: now, sample: false,
     }, now);
@@ -301,7 +304,8 @@
   // BUGÜNÜN KEŞFİ: unutulmaya yüz tutmuş bir kartı seçer. Seçim günün tarihine bağlıdır, yani
   // sayfa yenilenince değişmez; ertesi gün başka bir kart gelir. Adaylar: Tozlu Raf'taki kartlar,
   // arşivdekiler ve bir haftadan eski bitmiş kartlar. Kilitli kapsüller ve tekrar bekleyenler girmez.
-  function discover(cards, now = Date.now()) {
+  // skip: "Başka birini göster" her basışta bir sonraki adayı verir; sona gelince başa döner.
+  function discover(cards, now = Date.now(), skip = 0) {
     const t = today(now);
     const pool = [];
     for (const c of cards) {
@@ -313,7 +317,17 @@
     }
     if (!pool.length) return null;
     const rank = (item) => hashText(`${t}|${item.card.id}`);
-    return pool.reduce((best, item) => (rank(item) < rank(best) ? item : best));
+    pool.sort((a, b) => rank(a) - rank(b) || a.card.id.localeCompare(b.card.id));
+    return { ...pool[((skip % pool.length) + pool.length) % pool.length], total: pool.length };
+  }
+
+  // NEREDE KALMIŞTIM?: son durumu ya da sıradaki adımı yazılmış açık kartlar, en son dokunulan başta.
+  // Kilitli kapsül, biten, arşivdeki ve tekrar bekleyen kart girmez.
+  function resumeList(cards, now = Date.now(), limit = 3) {
+    return cards
+      .filter((c) => isOpen(c) && !c.archived && !isLocked(c, now) && (c.lastState || c.nextStep))
+      .sort((a, b) => b.touchedAt - a.touchedAt)
+      .slice(0, limit);
   }
 
   /* ---------- Arama ---------- */
@@ -350,7 +364,7 @@
       const added = c.createdAt || c.touchedAt;
       const locked = isLocked(c, now);
       const tags = locked ? [] : c.tags || [];
-      const parts = locked ? [c.title, c.space] : [c.title, c.reason, c.body, c.space, c.outcome || '', tags.join(' ')];
+      const parts = locked ? [c.title, c.space] : [c.title, c.reason, c.body, c.space, c.outcome || '', c.lastState || '', c.nextStep || '', tags.join(' ')];
       const haystack = lower(parts.join(' '));
       return added >= from && added < to
         && words.every((w) => haystack.includes(w))
@@ -448,6 +462,8 @@
       examAt: isDateKey(raw.examAt) ? raw.examAt : '',
       tags: Array.isArray(raw.tags) ? parseTags(raw.tags.filter((t) => typeof t === 'string').join(' ')) : [],
       fileName: str(raw.fileName, 200),
+      lastState: str(raw.lastState, MAX_NOTE).replace(/\s+/g, ' ').trim(),   // Nerede kalmıştım?
+      nextStep: str(raw.nextStep, MAX_NOTE).replace(/\s+/g, ' ').trim(),
       createdAt: num(raw.createdAt) || touchedAt,
       touchedAt,
       snoozes: Number.isInteger(raw.snoozes) ? Math.min(Math.max(raw.snoozes, 0), MAX_SNOOZE) : 0,
@@ -650,6 +666,123 @@
     };
   }
 
+  /* ---------- Kişisel hafıza raporu ---------- */
+
+  // Rapor ayrı bir kayıt tutmaz; kartların kendi geçmişinden (oluşturma, bitirme, tekrar sonuçları) hesaplanır.
+  // Bu yüzden eski kullanıcılarda da hemen çalışır. Silinen kartlar ve kart başına son 50 tekrar dışında kalır.
+  const MEMORY_MIN_EVENTS = 10;   // bunun altında rapor "biraz daha kullan" der
+  const MEMORY_MIN_SPACE_REVIEWS = 3;
+  const WEEKDAYS = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
+  const pct = (part, whole) => (whole ? Math.round((part / whole) * 100) : null);
+
+  function memoryReport(cards, now = Date.now()) {
+    const real = cards.filter((c) => !c.sample);
+    const finished = real.filter((c) => c.doneAt);
+    const reviews = real.flatMap((c) => (c.reviews || []).map((r) => ({ at: r.at, ok: r.ok, space: c.space })));
+    const events = finished.length + reviews.length;
+    const remembered = reviews.filter((r) => r.ok).length;
+    const report = {
+      events, needed: MEMORY_MIN_EVENTS, enough: events >= MEMORY_MIN_EVENTS,
+      finished: finished.length, reviews: reviews.length, remembered,
+      rate: pct(remembered, reviews.length),
+      mastered: real.filter((c) => c.mastered).length,
+      bySpace: [], weakest: null, strongest: null, bestDay: null, medianDays: null, dustyShare: null, weeks: [], insights: [],
+    };
+    if (!report.enough) return report;
+
+    // Alanlara göre
+    const spaces = new Map();
+    const slot = (name) => {
+      if (!spaces.has(name)) spaces.set(name, { space: name, finished: 0, reviews: 0, remembered: 0 });
+      return spaces.get(name);
+    };
+    for (const c of finished) slot(c.space).finished += 1;
+    for (const r of reviews) { const s = slot(r.space); s.reviews += 1; if (r.ok) s.remembered += 1; }
+    report.bySpace = [...spaces.values()]
+      .map((s) => ({ ...s, rate: s.reviews >= MEMORY_MIN_SPACE_REVIEWS ? pct(s.remembered, s.reviews) : null }))
+      .sort((a, b) => b.reviews + b.finished - (a.reviews + a.finished) || a.space.localeCompare(b.space, 'tr'));
+    const rated = report.bySpace.filter((s) => s.rate !== null);
+    if (rated.length >= 2) {
+      const byRate = [...rated].sort((a, b) => a.rate - b.rate || b.reviews - a.reviews);
+      if (byRate[0].rate < byRate[byRate.length - 1].rate) {
+        report.weakest = byRate[0];
+        report.strongest = byRate[byRate.length - 1];
+      }
+    } else if (rated.length === 1 && rated[0].rate < 100) {
+      report.weakest = rated[0];
+    }
+
+    // En çok çalışılan gün: bitirilen kartlar ve yapılan tekrarlar
+    const perDay = new Array(7).fill(0);
+    for (const c of finished) perDay[new Date(c.doneAt).getDay()] += 1;
+    for (const r of reviews) perDay[new Date(r.at).getDay()] += 1;
+    const top = Math.max(...perDay);
+    if (top >= 2) {
+      const order = [1, 2, 3, 4, 5, 6, 0];   // eşitlikte hafta başına yakın gün
+      report.bestDay = { name: WEEKDAYS[order.find((d) => perDay[d] === top)], count: top };
+    }
+
+    // Bir kart ortalama kaç günde bitiyor (ortanca)
+    const spans = finished.filter((c) => c.doneAt >= c.createdAt).map((c) => dayDiff(c.createdAt, c.doneAt)).sort((a, b) => a - b);
+    if (spans.length >= 3) {
+      const mid = Math.floor(spans.length / 2);
+      report.medianDays = spans.length % 2 ? spans[mid] : Math.round((spans[mid - 1] + spans[mid]) / 2);
+    }
+
+    // Tozlanan ya da arşive kalkan kartların payı
+    const unfinished = real.filter((c) => !c.doneAt);
+    if (unfinished.length >= 5) {
+      const stale = unfinished.filter((c) => c.archived || isDusty(c, now)).length;
+      report.dustyShare = pct(stale, unfinished.length);
+    }
+
+    // Son 4 hafta (en eskisi başta)
+    const week = 7 * DAY;
+    for (let i = 3; i >= 0; i -= 1) {
+      const from = i * week;
+      const to = (i + 1) * week;
+      const inWeek = (ms) => ms && now - ms >= from && now - ms < to;
+      const rs = reviews.filter((r) => inWeek(r.at));
+      report.weeks.push({
+        label: i === 0 ? 'Bu hafta' : i === 1 ? 'Geçen hafta' : `${i} hafta önce`,
+        finished: finished.filter((c) => inWeek(c.doneAt)).length,
+        reviews: rs.length,
+        rate: pct(rs.filter((r) => r.ok).length, rs.length),
+      });
+    }
+
+    // Düz cümleler: ekran ve Markdown kopyası aynı metni kullanır
+    const lines = [`Toplam ${report.finished} kart bitirdin, ${report.reviews} tekrar yaptın.`];
+    if (report.rate !== null) lines.push(`Tekrarlarda genel hatırlama oranın %${report.rate}.`);
+    if (report.weakest) lines.push(`En çok unuttuğun alan: ${report.weakest.space} (%${report.weakest.rate} hatırlama, ${report.weakest.reviews} tekrar).`);
+    if (report.strongest) lines.push(`En iyi hatırladığın alan: ${report.strongest.space} (%${report.strongest.rate}, ${report.strongest.reviews} tekrar).`);
+    if (report.bestDay) lines.push(`En çok ${report.bestDay.name} günü çalışıyorsun (${report.bestDay.count} işlem).`);
+    if (report.medianDays !== null) lines.push(report.medianDays === 0 ? 'Kartların çoğunu eklediğin gün bitiriyorsun.' : `Bir kartı genellikle ${report.medianDays} günde bitiriyorsun.`);
+    if (report.dustyShare !== null) lines.push(`Bitmemiş kartlarının %${report.dustyShare}'i tozlanmış ya da arşive kalkmış.`);
+    if (report.mastered) lines.push(`${report.mastered} kartta ustalaştın.`);
+    report.insights = lines;
+    return report;
+  }
+
+  // Panoya kopyalanacak Markdown. Kart başlığı ya da içeriği içermez, yalnızca toplamlar.
+  function memoryReportMarkdown(report, now = Date.now()) {
+    const date = new Date(now).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
+    const out = ['# Saklıca hafıza raporu', '', `_${date}. Yalnızca bu tarayıcıdaki kartlara dayanır._`, ''];
+    if (!report.enough) {
+      out.push(`Rapor için biraz daha veri gerekiyor (${report.events} / ${report.needed} işlem).`);
+      return out.join('\n');
+    }
+    out.push('## Özet', '', ...report.insights.map((l) => `- ${l}`), '');
+    if (report.bySpace.length) {
+      out.push('## Alanlara göre', '', '| Alan | Biten | Tekrar | Hatırlama |', '| --- | ---: | ---: | ---: |');
+      for (const s of report.bySpace) out.push(`| ${s.space.replace(/\|/g, '/')} | ${s.finished} | ${s.reviews} | ${s.rate === null ? '–' : `%${s.rate}`} |`);
+      out.push('');
+    }
+    out.push('## Son 4 hafta', '', '| Hafta | Biten | Tekrar | Hatırlama |', '| --- | ---: | ---: | ---: |');
+    for (const w of report.weeks) out.push(`| ${w.label} | ${w.finished} | ${w.reviews} | ${w.rate === null ? '–' : `%${w.rate}`} |`);
+    return out.join('\n');
+  }
+
   /* ---------- Toplu işlem ---------- */
 
   const pick = (cards, ids) => { const set = new Set(ids); return cards.filter((c) => set.has(c.id)); };
@@ -758,7 +891,8 @@
     return [
       { id: 'ornek-owasp', title: "OWASP Top 10'u oku", reason: 'Siber dersinde zafiyet türlerini bilmem lazım',
         body: 'https://owasp.org/www-project-top-ten/', space: 'Siber', minutes: 20, energy: 'focus',
-        due: today(now, 1), tags: ['owasp', 'web'], createdAt: ago(2), touchedAt: ago(2) },
+        due: today(now, 1), tags: ['owasp', 'web'], createdAt: ago(2), touchedAt: ago(2),
+        lastState: 'A01 ve A02 bölümlerini okudum', nextStep: 'A03 Injection bölümünü oku' },
       { id: 'ornek-turev', title: 'Vize öncesi: türev kuralları', reason: 'Cuma günü vize var, formülleri tekrar etmeliyim',
         body: 'Zincir kuralı, çarpım kuralı, bölüm kuralı. Her biri için bir örnek çöz.', space: 'Ders', minutes: 10, energy: 'low',
         due: today(now), examAt: today(now, 4), tags: ['vize', 'matematik'], createdAt: ago(6), touchedAt: ago(3) },
@@ -785,6 +919,8 @@
     groups, summary, weekStrip, doneList, discover, effectiveMinutes,
     dateRange, search, isUrl, linkKind, suggest,
     clampDue, checkCardFields, canEdit, editCard,
+    memoryReport, memoryReportMarkdown, MEMORY_MIN_EVENTS,
+    resumeList, MAX_NOTE,
     SPACE_COLORS, SPACE_ICONS, MAX_SPACES, MAX_SPACE_NAME,
     defaultSpaces, normalizeSpaces, checkSpaceFields, addSpace, updateSpace, removeSpace, moveSpace, resolveSpace, reconcileSpaces, mergeSpaces,
     newId, normalizeCard, migrate, mergeCards, sampleCards,
