@@ -11,7 +11,19 @@
   const ARCHIVE_DAYS = 30;     // Tozlu Raf'ta bu kadar gün kalan kart arşivlenir
   const MAX_SNOOZE = 2;        // bir kart en fazla 2 kez ertelenir
   const INTERVALS = [1, 3, 7, 14];   // aralıklı tekrar: gün cinsinden
-  const SPACES = ['Ders', 'Proje', 'Kişisel', 'İlham', 'Siber'];
+  // Alanlar kullanıcıya aittir: ad, renk ve simge değiştirilebilir. Bunlar yalnızca başlangıç değerleri.
+  const DEFAULT_SPACES = [
+    { name: 'Ders', color: 'blue', icon: 'book' },
+    { name: 'Proje', color: 'green', icon: 'code' },
+    { name: 'Kişisel', color: 'terracotta', icon: 'user' },
+    { name: 'İlham', color: 'ochre', icon: 'bulb' },
+    { name: 'Siber', color: 'purple', icon: 'shield' },
+  ];
+  const SPACES = DEFAULT_SPACES.map((s) => s.name);   // otomatik öneri sözlüğü bu adlara bağlıdır
+  const SPACE_COLORS = ['blue', 'green', 'terracotta', 'ochre', 'purple', 'teal', 'rose', 'slate'];
+  const SPACE_ICONS = ['book', 'code', 'user', 'bulb', 'shield', 'briefcase', 'heart', 'star', 'home', 'music', 'camera', 'plane', 'dumbbell', 'wallet'];
+  const MAX_SPACES = 8;
+  const MAX_SPACE_NAME = 20;
   const ENERGIES = { low: 'Yorgunum', focus: 'Odaklıyım', curious: 'Meraklıyım' };
   const MAX_TAGS = 5;          // bir kartta en fazla 5 etiket
   const MAX_TAG_LENGTH = 24;
@@ -385,7 +397,7 @@
   const roundUp5 = (n) => Math.ceil(n / 5) * 5;
 
   // Form doldurulurken öneri üretir. Bir şeyi kendiliğinden değiştirmez; kullanıcı kabul eder.
-  function suggest({ title = '', reason = '', body = '' } = {}) {
+  function suggest({ title = '', reason = '', body = '' } = {}, spaces = null) {
     const trimmed = String(body).trim();
     let minutes = null;
     let kind = null;
@@ -403,7 +415,7 @@
       const score = words.filter((w) => hasWordStart(text, w)).length;
       if (score > bestScore) { best = space; bestScore = score; }
     }
-    return { minutes, space: best, kind };
+    return { minutes, space: spaces && best ? resolveSpace(spaces, best) : best, kind };
   }
 
   /* ---------- Veri: geçerleme ve sürüm geçişi ---------- */
@@ -428,7 +440,7 @@
       title,
       reason,
       body: str(raw.body, 5000).trim(),
-      space: SPACES.includes(raw.space) ? raw.space : 'Kişisel',
+      space: cleanSpaceName(raw.space),   // boşsa ya da listede yoksa reconcileSpaces düzeltir
       minutes,
       energy: ENERGIES[raw.energy] ? raw.energy : '',
       due: isDateKey(raw.due) ? raw.due : today(now, 3),
@@ -459,20 +471,154 @@
   // v1 (düz dizi) ve v2 ({version, cards}) kayıtlarını aynı biçime getirir.
   function migrate(data, now = Date.now()) {
     const list = Array.isArray(data) ? data : data && Array.isArray(data.cards) ? data.cards : null;
-    if (!list) return { cards: [], dropped: 0, valid: false };
+    if (!list) return { cards: [], spaces: defaultSpaces(), dropped: 0, valid: false };
     const cards = [];
     const seen = new Set();
     for (const raw of list) {
       const card = normalizeCard(raw, now);
       if (card && !seen.has(card.id)) { cards.push(card); seen.add(card.id); }
     }
-    return { cards, dropped: list.length - cards.length, valid: true };
+    const spaces = !Array.isArray(data) && Array.isArray(data.spaces) ? normalizeSpaces(data.spaces) : defaultSpaces();
+    reconcileSpaces(spaces, cards);
+    return { cards, spaces, dropped: list.length - cards.length, valid: true };
   }
 
   // Aynı id'li kart varsa içe aktarılan kazanır.
   function mergeCards(existing, incoming) {
     const ids = new Set(incoming.map((c) => c.id));
     return [...existing.filter((c) => !ids.has(c.id)), ...incoming];
+  }
+
+  /* ---------- Alanlar (kullanıcının kendi kategorileri) ---------- */
+
+  const defaultSpaces = () => DEFAULT_SPACES.map((s) => ({ ...s }));
+  const cleanSpaceName = (v) => str(v, 60).replace(/\s+/g, ' ').trim().slice(0, MAX_SPACE_NAME);
+  const sameName = (a, b) => lower(a) === lower(b);
+  const nextColor = (spaces) =>
+    SPACE_COLORS.find((c) => !spaces.some((s) => s.color === c)) || SPACE_COLORS[spaces.length % SPACE_COLORS.length];
+
+  // Bozuk ya da eksik bir alan listesini geçerli hâle getirir; hiçbiri kurtarılamazsa varsayılanlar döner.
+  function normalizeSpaces(raw) {
+    if (!Array.isArray(raw)) return defaultSpaces();
+    const out = [];
+    for (const item of raw) {
+      if (out.length >= MAX_SPACES) break;
+      const name = cleanSpaceName(item && item.name);
+      if (!name || out.some((s) => sameName(s.name, name))) continue;
+      out.push({
+        name,
+        color: SPACE_COLORS.includes(item.color) ? item.color : nextColor(out),
+        icon: SPACE_ICONS.includes(item.icon) ? item.icon : 'star',
+      });
+    }
+    return out.length ? out : defaultSpaces();
+  }
+
+  // Form alanlarını denetler: hata metni ya da boş metin. original: düzenlenen alanın şimdiki adı.
+  function checkSpaceFields(spaces, data, original = null) {
+    const name = cleanSpaceName(data.name);
+    if (!name) return 'Alan adı boş olamaz.';
+    if (spaces.some((s) => s.name !== original && sameName(s.name, name))) return 'Bu adda bir alan zaten var.';
+    if (original === null && spaces.length >= MAX_SPACES) return `En fazla ${MAX_SPACES} alan olabilir.`;
+    return '';
+  }
+
+  const pickColor = (spaces, color) => (SPACE_COLORS.includes(color) ? color : nextColor(spaces));
+  const pickIcon = (icon) => (SPACE_ICONS.includes(icon) ? icon : 'star');
+
+  function addSpace(spaces, data) {
+    const error = checkSpaceFields(spaces, data);
+    if (error) return { ok: false, error };
+    const space = { name: cleanSpaceName(data.name), color: pickColor(spaces, data.color), icon: pickIcon(data.icon) };
+    spaces.push(space);
+    return { ok: true, space };
+  }
+
+  // Ad değişirse o alandaki bütün kartlar (bitenler ve arşivdekiler dahil) yeni adı alır.
+  function updateSpace(spaces, cards, oldName, data) {
+    const space = spaces.find((s) => s.name === oldName);
+    if (!space) return { ok: false, error: 'Alan bulunamadı.' };
+    const error = checkSpaceFields(spaces, data, oldName);
+    if (error) return { ok: false, error };
+    const name = cleanSpaceName(data.name);
+    let moved = 0;
+    if (name !== oldName) {
+      for (const c of cards) if (c.space === oldName) { c.space = name; moved += 1; }
+    }
+    space.name = name;
+    space.color = pickColor(spaces, data.color);
+    space.icon = pickIcon(data.icon);
+    return { ok: true, moved };
+  }
+
+  // Silinen alandaki kartlar seçilen alana taşınır; kart hiçbir zaman kaybolmaz. En az bir alan kalır.
+  function removeSpace(spaces, cards, name, moveTo = '') {
+    const index = spaces.findIndex((s) => s.name === name);
+    if (index < 0) return { ok: false, error: 'Alan bulunamadı.' };
+    if (spaces.length <= 1) return { ok: false, error: 'En az bir alan kalmalı.' };
+    const inside = cards.filter((c) => c.space === name);
+    if (inside.length) {
+      const target = spaces.find((s) => s.name === moveTo && s.name !== name);
+      if (!target) return { ok: false, error: 'Kartların taşınacağı alanı seç.' };
+      inside.forEach((c) => { c.space = target.name; });
+    }
+    spaces.splice(index, 1);
+    return { ok: true, moved: inside.length };
+  }
+
+  function moveSpace(spaces, name, delta) {
+    const from = spaces.findIndex((s) => s.name === name);
+    const to = from + delta;
+    if (from < 0 || to < 0 || to >= spaces.length) return false;
+    [spaces[from], spaces[to]] = [spaces[to], spaces[from]];
+    return true;
+  }
+
+  // Otomatik öneri varsayılan adlarla ("Ders", "Siber"...) konuşur. Alanın adı değişmiş olsa bile
+  // aynı simgeyi taşıyan alan bulunursa o önerilir; yoksa öneri yapılmaz.
+  function resolveSpace(spaces, name) {
+    if (!name) return null;
+    const exact = spaces.find((s) => sameName(s.name, name));
+    if (exact) return exact.name;
+    const def = DEFAULT_SPACES.find((s) => sameName(s.name, name));
+    const byIcon = def && spaces.find((s) => s.icon === def.icon);
+    return byIcon ? byIcon.name : null;
+  }
+
+  // Her kartın alanı listede olmalı. Listede olmayan ad (yedekten gelen) yer varsa yeni alan olur,
+  // yoksa ya da ad boşsa kart ilk alana düşer.
+  function reconcileSpaces(spaces, cards) {
+    let added = 0;
+    let moved = 0;
+    for (const c of cards) {
+      const hit = spaces.find((s) => sameName(s.name, c.space));
+      if (hit) { c.space = hit.name; continue; }
+      if (c.space && spaces.length < MAX_SPACES) {
+        // Varsayılan adlardan biriyse (silinmiş "Siber" gibi) kendi rengi ve simgesiyle geri gelir
+        const def = DEFAULT_SPACES.find((d) => sameName(d.name, c.space));
+        spaces.push(def
+          ? { name: def.name, color: spaces.some((s) => s.color === def.color) ? nextColor(spaces) : def.color, icon: def.icon }
+          : { name: c.space, color: nextColor(spaces), icon: 'star' });
+        c.space = spaces[spaces.length - 1].name;
+        added += 1;
+      } else {
+        c.space = spaces[0].name;
+        moved += 1;
+      }
+    }
+    return { added, moved };
+  }
+
+  // Yedekten gelen alanlar, yer varsa ve adı yoksa eklenir.
+  function mergeSpaces(spaces, incoming) {
+    let added = 0;
+    for (const item of normalizeSpaces(incoming)) {
+      if (spaces.length >= MAX_SPACES) break;
+      if (spaces.some((s) => sameName(s.name, item.name))) continue;
+      spaces.push({ ...item, color: pickColor(spaces, item.color) });
+      added += 1;
+    }
+    return added;
   }
 
   /* ---------- Haftalık özet ---------- */
@@ -490,7 +636,7 @@
     const remembered = reviews.filter((r) => r.ok).length;
     const forgot = {};
     for (const r of reviews) if (!r.ok) forgot[r.space] = (forgot[r.space] || 0) + 1;
-    const worst = SPACES.filter((sp) => forgot[sp]).sort((a, b) => forgot[b] - forgot[a])[0] || null;
+    const worst = Object.keys(forgot).sort((a, b) => forgot[b] - forgot[a])[0] || null;
     const mastered = real.filter((c) => c.mastered && (c.reviews || []).length && within(c.reviews[c.reviews.length - 1].at, 0, week)).length;
     return {
       finished, prevFinished, added, mastered,
@@ -508,8 +654,8 @@
 
   const pick = (cards, ids) => { const set = new Set(ids); return cards.filter((c) => set.has(c.id)); };
 
-  function bulkSetSpace(cards, ids, space) {
-    if (!SPACES.includes(space)) return 0;
+  function bulkSetSpace(cards, ids, space, spaces) {
+    if (spaces ? !spaces.some((s) => s.name === space) : !space) return 0;
     const chosen = pick(cards, ids);
     chosen.forEach((c) => { c.space = space; });
     return chosen.length;
@@ -639,6 +785,8 @@
     groups, summary, weekStrip, doneList, discover, effectiveMinutes,
     dateRange, search, isUrl, linkKind, suggest,
     clampDue, checkCardFields, canEdit, editCard,
+    SPACE_COLORS, SPACE_ICONS, MAX_SPACES, MAX_SPACE_NAME,
+    defaultSpaces, normalizeSpaces, checkSpaceFields, addSpace, updateSpace, removeSpace, moveSpace, resolveSpace, reconcileSpaces, mergeSpaces,
     newId, normalizeCard, migrate, mergeCards, sampleCards,
   };
 });

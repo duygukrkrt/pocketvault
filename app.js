@@ -13,7 +13,7 @@
   // Web3Forms anahtarı herkese açık olacak şekilde tasarlanmıştır, repoda durabilir.
   const WEB3FORMS_KEY = '1ca06e03-0379-4da6-ab5d-3c382188f2dd';
 
-  const { SPACES, ENERGIES, INTERVALS } = PV;
+  const { ENERGIES, INTERVALS } = PV;
   const $ = (selector) => document.querySelector(selector);
   const form = $('#add-form');
   const dialog = $('#dialog');
@@ -24,6 +24,7 @@
   let needsSave = false;
   let selecting = false;   // toplu seçim modu
   const selected = new Set();
+  let spaces = PV.defaultSpaces();   // kullanıcının alanları: ad, renk, simge
   let cards = load();
   if (needsSave) save();
 
@@ -41,12 +42,13 @@
       if (raw !== null) {
         const result = PV.migrate(JSON.parse(raw));
         if (!result.valid) throw new Error('geçersiz kayıt');
+        spaces = result.spaces;
         return result.cards;
       }
       const old = localStorage.getItem(OLD_KEY);
       if (old !== null) {
         const result = PV.migrate(JSON.parse(old));
-        if (result.valid) { needsSave = true; return result.cards; }
+        if (result.valid) { needsSave = true; spaces = result.spaces; return result.cards; }
       }
     } catch {
       try { if (raw !== null) localStorage.setItem(`${KEY}.broken`, raw); } catch { /* yer yok */ }
@@ -66,7 +68,7 @@
 
   function save() {
     try {
-      localStorage.setItem(KEY, JSON.stringify({ version: PV.SCHEMA_VERSION, cards }));
+      localStorage.setItem(KEY, JSON.stringify({ version: PV.SCHEMA_VERSION, cards, spaces }));
     } catch {
       showStorageError('Tarayıcı kaydetmeye izin vermiyor. Sayfayı kapatırsan kartlar silinir.');
     }
@@ -237,9 +239,16 @@
 
   /* ---------- Kartlar ---------- */
 
+  // Alan adı, rengi ve simgesi öğeye yazılır; görünümü CSS data-color / data-icon ile çizer.
+  function tagSpace(node, name) {
+    const space = spaces.find((s) => s.name === name);
+    node.dataset.space = name;
+    if (space) { node.dataset.color = space.color; node.dataset.icon = space.icon; }
+    return node;
+  }
+
   function baseNode(card, now) {
-    const li = el('li', '', 'card');
-    li.dataset.space = card.space;
+    const li = tagSpace(el('li', '', 'card'), card.space);
     // Solma: açılmayan her gün kartı griye ve soluk tona yaklaştırır (CSS --fade kullanır)
     li.style.setProperty('--fade', PV.fadeRatio(card, now).toFixed(3));
     return li;
@@ -339,8 +348,7 @@
 
   // ZAMAN KAPSÜLÜ: içerik yerine gri çubuklar çizilir; gerçek metin DOM'a hiç konmaz.
   function capsuleNode(card, now) {
-    const li = el('li', '', 'card capsule');
-    li.dataset.space = card.space;
+    const li = tagSpace(el('li', '', 'card capsule'), card.space);
     const days = PV.dayDiff(now, PV.dateKeyToMs(card.unlockAt));
     li.append(el('h2', card.title));
     li.append(el('p', `Kilitli · ${fmtDate(card.unlockAt)} tarihinde açılır (${days === 1 ? 'yarın' : `${days} gün sonra`})`, 'lock'));
@@ -384,8 +392,7 @@
   }
 
   function doneNode(card) {
-    const li = el('li', '', 'card done');
-    li.dataset.space = card.space;
+    const li = tagSpace(el('li', '', 'card done'), card.space);
     li.append(el('p', `${new Date(card.doneAt).toLocaleDateString('tr-TR')} · bitti`, 'kicker'));
     li.append(el('h2', card.title), el('p', card.outcome, 'body'));
     const tagRow = badgesNode(card, Date.now());
@@ -446,7 +453,7 @@
       input: { label: 'Tek cümle yaz', multiline: true, max: 500, required: 'Boş bırakma, kısa da olsa bir şey yaz.' },
       checkbox: {
         label: 'Tekrar hatırlat (1, 3, 7 ve 14 gün sonra)',
-        checked: Boolean(card.examAt) || card.space === 'Ders' || card.space === 'Siber',
+        checked: Boolean(card.examAt) || ['book', 'shield'].includes((spaces.find((s) => s.name === card.space) || {}).icon),
         hint: 'Bir bilgiyi aralıklarla tekrar etmek unutmayı azaltır. Önce kendin hatırlarsın, sonra cevabı görürsün.',
       },
       confirm: 'Bitir',
@@ -514,10 +521,11 @@
 
   // ALANLAR: kutuya basınca o alan filtrelenir, tekrar basınca filtre kalkar
   function renderSpaces(now) {
-    $('#spaces').replaceChildren(...SPACES.map((name) => {
+    if (activeSpace && !spaces.some((s) => s.name === activeSpace)) activeSpace = '';
+    $('#spaces').replaceChildren(...spaces.map(({ name }) => {
       const count = cards.filter((c) => c.space === name && PV.isActive(c)).length;
       const tile = button('', () => { activeSpace = activeSpace === name ? '' : name; render(); }, 'space');
-      tile.dataset.space = name;
+      tagSpace(tile, name);
       tile.setAttribute('aria-pressed', String(activeSpace === name));
       tile.append(el('strong', name), el('span', `${count} kart`));
       return tile;
@@ -542,6 +550,7 @@
     renderSummary(now);
     renderWeek(now);
     renderSpaces(now);
+    renderSpaceManager();
     renderHome(now, g);
     renderReport(now);
     for (const id of selected) if (!cards.some((c) => c.id === id)) selected.delete(id);
@@ -625,10 +634,10 @@
       return li;
     }));
 
-    $('#home-spaces').replaceChildren(...SPACES.map((name) => {
+    $('#home-spaces').replaceChildren(...spaces.map(({ name }) => {
       const count = cards.filter((c) => c.space === name && PV.isActive(c)).length;
       const row = button('', () => { activeSpace = name; showView('cards'); render(); }, 'space-row');
-      row.dataset.space = name;
+      tagSpace(row, name);
       row.append(el('span', name, 'name'), el('span', `${count} kart`, 'count'));
       return row;
     }).map((row) => { const li = el('li'); li.append(row); return li; }));
@@ -731,7 +740,7 @@
       title: form.elements.title.value,
       reason: form.elements.reason.value,
       body: form.elements.body.value,
-    });
+    }, spaces);
     const minutesDiffers = s.minutes !== null && s.minutes !== Number(form.elements.minutes.value);
     const spaceDiffers = s.space !== null && s.space !== form.elements.space.value;
     if (!minutesDiffers && !spaceDiffers) { box.hidden = true; return; }
@@ -802,7 +811,7 @@
     const card = PV.normalizeCard({
       id, title, reason,
       body: data.body.trim(),
-      space: data.space,
+      space: spaces.some((s) => s.name === data.space) ? data.space : spaces[0].name,
       minutes: Number(data.minutes),
       energy: data.energy,
       // Kapsül açılmadan dönüş günü gelmesin; dönüş günü de sınavdan sonraya kalmasın
@@ -858,7 +867,7 @@
       } catch { missing += 1; }
     }
     const json = JSON.stringify({
-      app: 'pocketvault', version: PV.SCHEMA_VERSION, exportedAt: new Date().toISOString(), cards: mine, files,
+      app: 'pocketvault', version: PV.SCHEMA_VERSION, exportedAt: new Date().toISOString(), cards: mine, spaces, files,
     });
     downloadBlob(new Blob([json], { type: 'application/json' }), `saklica-yedek-${PV.today()}.json`);
     setBackupStatus(`${mine.length} kart yedeklendi${missing ? `, ${missing} belge bulunamadı` : ''}.`);
@@ -896,6 +905,10 @@
       } catch { skipped += 1; }
     }
     cards = PV.mergeCards(cards, result.cards);
+    // Eski yedekte alan listesi yoktur: yalnızca kartların ihtiyacı olan alanlar eklenir, silinmiş alanlar geri gelmez
+    if (data && !Array.isArray(data) && Array.isArray(data.spaces)) PV.mergeSpaces(spaces, result.spaces);
+    PV.reconcileSpaces(spaces, cards);
+    syncSpaceOptions();
     update();
     setBackupStatus(`${result.cards.length} kart yüklendi${skipped ? `, ${skipped} belge yüklenemedi` : ''}.`);
   }
@@ -951,6 +964,227 @@
     send.disabled = false;
   });
 
+  /* ---------- Alanlar ---------- */
+
+  const COLOR_NAMES = {
+    green: 'Yeşil', blue: 'Mavi', terracotta: 'Kiremit', ochre: 'Hardal', purple: 'Mor', teal: 'Turkuaz', rose: 'Gül', slate: 'Gri',
+  };
+  const ICON_NAMES = {
+    book: 'Kitap', code: 'Kod', user: 'Kişi', bulb: 'Ampul', shield: 'Kalkan', briefcase: 'Çanta', heart: 'Kalp',
+    star: 'Yıldız', home: 'Ev', music: 'Müzik', camera: 'Kamera', plane: 'Uçak', dumbbell: 'Dambıl', wallet: 'Cüzdan',
+  };
+
+  // Karta ve toplu işlem listesine alanları yazar; seçili değer korunur.
+  function syncSpaceOptions() {
+    const fill = (select, first) => {
+      const current = select.value;
+      const options = spaces.map((s) => { const o = el('option', s.name); o.value = s.name; return o; });
+      select.replaceChildren(...(first ? [first] : []), ...options);
+      select.value = spaces.some((s) => s.name === current) ? current : (first ? '' : spaces[0].name);
+    };
+    fill(form.elements.space);
+    const placeholder = el('option', 'Alanı değiştir…');
+    placeholder.value = '';
+    fill($('#bulk-space'), placeholder);
+  }
+
+  function renderSpaceManager() {
+    $('#space-manager').replaceChildren(...spaces.map((space, index) => {
+      const count = cards.filter((c) => c.space === space.name && PV.isActive(c)).length;
+      const li = tagSpace(el('li', '', 'space-item'), space.name);
+      const chip = el('span', '', 'icon-chip');
+      chip.setAttribute('aria-hidden', 'true');
+      const info = el('div', '', 'info');
+      info.append(el('strong', space.name), el('span', `${count} kart`));
+      const ops = el('div', '', 'ops');
+      const up = button('↑', () => moveSpaceBy(space.name, -1), 'ghost');
+      up.setAttribute('aria-label', `${space.name} alanını yukarı taşı`);
+      up.disabled = index === 0;
+      const down = button('↓', () => moveSpaceBy(space.name, 1), 'ghost');
+      down.setAttribute('aria-label', `${space.name} alanını aşağı taşı`);
+      down.disabled = index === spaces.length - 1;
+      const edit = button('Düzenle', () => editSpace(space), 'ghost');
+      edit.setAttribute('aria-label', `${space.name} alanını düzenle`);
+      ops.append(up, down, edit);
+      li.append(chip, info, ops);
+      return li;
+    }));
+    const full = spaces.length >= PV.MAX_SPACES;
+    $('#add-space').disabled = full;
+    $('#space-limit').textContent = full ? `En fazla ${PV.MAX_SPACES} alan olabilir.` : `${spaces.length} / ${PV.MAX_SPACES} alan`;
+  }
+
+  function moveSpaceBy(name, delta) {
+    if (PV.moveSpace(spaces, name, delta)) update();
+  }
+
+  function pickerGroup(legend, group, values, labels, current) {
+    const fieldset = el('fieldset', '', 'picker');
+    fieldset.append(el('legend', legend));
+    const box = el('div', '', 'options');
+    for (const value of values) {
+      const label = el('label', '', `swatch ${group}`);
+      label.title = labels[value];
+      const input = document.createElement('input');
+      input.type = 'radio';
+      input.name = group;
+      input.value = value;
+      input.checked = value === current;
+      input.setAttribute('aria-label', labels[value]);
+      const face = el('span');
+      face.dataset[group] = value;
+      label.append(input, face);
+      box.append(label);
+    }
+    fieldset.append(box);
+    return fieldset;
+  }
+
+  // Ad, renk ve simge penceresi. Sonuç: { action: 'save', name, color, icon } | { action: 'delete' } | null
+  function spaceDialog(existing) {
+    return new Promise((resolve) => {
+      const start = existing || {
+        name: '',
+        color: PV.SPACE_COLORS.find((c) => !spaces.some((s) => s.color === c)) || PV.SPACE_COLORS[0],
+        icon: 'star',
+      };
+      const f = el('form');
+      f.method = 'dialog';
+      const heading = el('h2', existing ? 'Alanı düzenle' : 'Yeni alan');
+      heading.id = 'dialog-title';
+
+      const preview = el('div', '', 'preview');
+      const previewName = el('span', '', 'preview-name');
+      preview.append(el('span', '', 'icon-chip'), previewName);
+      preview.setAttribute('aria-hidden', 'true');
+
+      const nameLabel = el('label', 'Alanın adı');
+      const name = document.createElement('input');
+      name.name = 'name';
+      name.maxLength = PV.MAX_SPACE_NAME;
+      name.value = start.name;
+      name.autocomplete = 'off';
+      nameLabel.append(name);
+
+      const error = el('p', '', 'error');
+      error.hidden = true;
+      error.setAttribute('role', 'alert');
+
+      const colors = pickerGroup('Renk', 'color', PV.SPACE_COLORS, COLOR_NAMES, start.color);
+      const icons = pickerGroup('Simge', 'icon', PV.SPACE_ICONS, ICON_NAMES, start.icon);
+
+      const paint = () => {
+        preview.dataset.color = f.elements.color.value;
+        preview.dataset.icon = f.elements.icon.value;
+        previewName.textContent = name.value.trim() || 'Alan adı';
+      };
+
+      const ok = el('button', 'Kaydet', 'primary');
+      ok.value = 'ok';
+      const buttons = [button('Vazgeç', () => dialog.close('cancel')), ok];
+      if (existing && spaces.length > 1) {
+        const remove = button('Sil', () => dialog.close('delete'), 'danger');
+        buttons.unshift(remove);
+      }
+      const row = actionRow(...buttons);
+      f.append(heading, preview, nameLabel, colors, icons, error, row);
+      paint();
+
+      f.addEventListener('input', () => { error.hidden = true; paint(); });
+      f.addEventListener('submit', (event) => {
+        const problem = PV.checkSpaceFields(spaces, { name: name.value }, existing ? existing.name : null);
+        if (problem) {
+          event.preventDefault();
+          error.textContent = problem;
+          error.hidden = false;
+          name.focus();
+        }
+      });
+
+      dialog.returnValue = '';
+      dialog.replaceChildren(f);
+      dialog.addEventListener('close', () => {
+        if (dialog.returnValue === 'ok') {
+          resolve({ action: 'save', name: name.value, color: f.elements.color.value, icon: f.elements.icon.value });
+        } else {
+          resolve(dialog.returnValue === 'delete' ? { action: 'delete' } : null);
+        }
+      }, { once: true });
+      dialog.showModal();
+      name.focus();
+    });
+  }
+
+  // Silerken kartlar kaybolmaz: başka bir alana taşınır.
+  function moveCardsDialog(space, count) {
+    return new Promise((resolve) => {
+      const f = el('form');
+      f.method = 'dialog';
+      const heading = el('h2', `"${space.name}" silinsin mi?`);
+      heading.id = 'dialog-title';
+      const label = el('label', `Bu alandaki ${count} kart silinmez. Nereye taşınsın?`);
+      const select = document.createElement('select');
+      select.name = 'moveTo';
+      for (const s of spaces.filter((item) => item.name !== space.name)) {
+        const option = el('option', s.name);
+        option.value = s.name;
+        select.append(option);
+      }
+      label.append(select);
+      const ok = el('button', 'Alanı sil', 'danger');
+      ok.value = 'ok';
+      f.append(heading, label, actionRow(button('Vazgeç', () => dialog.close('cancel')), ok));
+      dialog.returnValue = '';
+      dialog.replaceChildren(f);
+      dialog.addEventListener('close', () => resolve(dialog.returnValue === 'ok' ? select.value : null), { once: true });
+      dialog.showModal();
+      select.focus();
+    });
+  }
+
+  async function deleteSpace(space) {
+    const count = cards.filter((c) => c.space === space.name).length;
+    let moveTo = '';
+    if (count) {
+      moveTo = await moveCardsDialog(space, count);
+      if (moveTo === null) return;
+    } else if (!(await ask({ title: `"${space.name}" silinsin mi?`, text: 'Bu alanda kart yok.', confirm: 'Alanı sil', danger: true }))) {
+      return;
+    }
+    const result = PV.removeSpace(spaces, cards, space.name, moveTo);
+    if (!result.ok) return toast(result.error);
+    if (activeSpace === space.name) activeSpace = '';
+    syncSpaceOptions();
+    update();
+    toast(result.moved ? `Alan silindi, ${result.moved} kart "${moveTo}" alanına taşındı.` : 'Alan silindi.');
+  }
+
+  async function editSpace(space) {
+    const answer = await spaceDialog(space);
+    if (!answer) return;
+    if (answer.action === 'delete') return deleteSpace(space);
+    const oldName = space.name;
+    const result = PV.updateSpace(spaces, cards, oldName, answer);
+    if (!result.ok) return toast(result.error);
+    if (activeSpace === oldName) activeSpace = space.name;
+    syncSpaceOptions();
+    update();
+    toast(result.moved ? `"${oldName}" alanı "${space.name}" oldu, ${result.moved} kart güncellendi.` : 'Alan kaydedildi.');
+  }
+
+  async function addNewSpace() {
+    const answer = await spaceDialog(null);
+    if (!answer || answer.action !== 'save') return;
+    const result = PV.addSpace(spaces, answer);
+    if (!result.ok) return toast(result.error);
+    syncSpaceOptions();
+    update();
+    toast(`"${result.space.name}" alanı eklendi.`);
+  }
+
+  $('#add-space').addEventListener('click', addNewSpace);
+  $('#edit-spaces').addEventListener('click', () => { showView('more'); $('#spaces-panel').scrollIntoView(); });
+
   /* ---------- Toplu işlem ---------- */
 
   $('#select-toggle').addEventListener('click', () => {
@@ -975,7 +1209,7 @@
     event.target.value = '';
     if (!space) return;
     if (!selected.size) return toast('Önce en az bir kart seç.');
-    const count = PV.bulkSetSpace(cards, [...selected], space);
+    const count = PV.bulkSetSpace(cards, [...selected], space, spaces);
     update();
     toast(`${count} kartın alanı "${space}" oldu.`);
   });
@@ -1087,6 +1321,7 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
 
   setDefaultDates();
+  syncSpaceOptions();
   render();
   setupBookmarklet();
   openShared();

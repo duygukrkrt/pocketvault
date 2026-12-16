@@ -53,10 +53,7 @@
       <label id="remove-file" class="inline" hidden><input type="checkbox" name="removeFile"> <span>Mevcut belgeyi kaldır: <strong id="current-file"></strong></span></label>
       <div class="row">
         <label>Alan
-          <select name="space">
-            <option>Ders</option><option>Proje</option><option>Kişisel</option>
-            <option>İlham</option><option>Siber</option>
-          </select>
+          <select name="space"></select>
         </label>
         <label>Kaç dakika sürer? <input name="minutes" type="number" min="1" max="600" value="10" required></label>
       </div>
@@ -102,7 +99,10 @@
           </div>
           <ul id="home-figures" class="figures" aria-label="Genel durum"></ul>
           <section class="home-spaces">
-            <h2 class="section-title">Biriktirdiklerin</h2>
+            <div class="section-head">
+              <h2 class="section-title">Biriktirdiklerin</h2>
+              <button type="button" id="edit-spaces" class="ghost small">Alanları düzenle</button>
+            </div>
             <ul id="home-spaces" class="space-list"></ul>
           </section>
         </div>
@@ -206,6 +206,16 @@
     </section>
 
     <section id="more-view" hidden>
+      <div class="panel" id="spaces-panel">
+        <h2>Alanlarım</h2>
+        <p>Kartlarını istediğin gibi grupla. Her alana ad, renk ve simge ver; en fazla 8 alan olur. Bir alanın adını değiştirirsen içindeki bütün kartlar yeni adı alır.</p>
+        <ul id="space-manager" class="space-manager"></ul>
+        <div class="actions">
+          <button type="button" id="add-space" class="primary">Alan ekle</button>
+          <span id="space-limit" class="space-limit" role="status"></span>
+        </div>
+      </div>
+
       <div class="panel">
         <h2>Yedek</h2>
         <p>Kartların yalnızca bu tarayıcıda durur. Tarayıcı verisini silersen ya da başka cihaza geçersen kaybolur. Yedek dosyası kartlarını ve eklediğin belgeleri içerir.</p>
@@ -246,7 +256,7 @@
       </form>
 
       <p class="meta about">Kısayollar: <kbd>/</kbd> ara, <kbd>N</kbd> yeni kart.</p>
-      <p class="meta about">Saklıca 2.2 · Kartların ve belgelerin yalnızca bu tarayıcıda saklanır ve şifrelenmez. Parola ya da kimlik bilgisi içeren belge ekleme.</p>
+      <p class="meta about">Saklıca 2.3 · Kartların ve belgelerin yalnızca bu tarayıcıda saklanır ve şifrelenmez. Parola ya da kimlik bilgisi içeren belge ekleme.</p>
     </section>
   </main>
 
@@ -255,7 +265,6 @@
     <button type="button" id="bulk-all">Tümünü seç</button>
     <select id="bulk-space" aria-label="Seçilenlerin alanını değiştir">
       <option value="">Alanı değiştir…</option>
-      <option>Ders</option><option>Proje</option><option>Kişisel</option><option>İlham</option><option>Siber</option>
     </select>
     <button type="button" id="bulk-tag">Etiket ekle</button>
     <button type="button" id="bulk-delete" class="danger">Sil</button>

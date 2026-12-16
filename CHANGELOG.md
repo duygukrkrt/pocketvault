@@ -1,5 +1,12 @@
 # Değişiklik günlüğü
 
+## 2.3.0
+- **Kendi alanların:** alan adı, rengi ve simgesi kullanıcıya ait. Ekle, düzenle, sırala, sil (en fazla 8 alan, 8 renk, 14 simge). Ana sayfadaki kutular alanın rengini taşır.
+- Alan adı değişince kartlar yeni adı alır; alan silinirken kartlar seçilen alana taşınır.
+- Otomatik alan önerisi ve "tekrar hatırlat" varsayılanı, adı değişmiş alanlarda da simge üzerinden çalışır.
+- Alanlar yedeğe girer. Alan listesi olmayan eski yedekler ve kayıtlar olduğu gibi yüklenir; kartların ihtiyacı olan alanlar kendiliğinden oluşur. Depolama anahtarları değişmedi.
+- Birim testleri 65, tarayıcı testleri 51.
+
 ## 2.2.0
 - **Yeni ad ve yüz: Saklıca.** Fıstık yeşili tasarım sistemi (limon zemin, adaçayı vurgu, zeytin düğme), yeni logo (lastikli ajanda), uygulama ikonları (PNG, maskable ve iOS dahil), daha sıcak bir dil ("Aklında kalanlar, burada.").
 - **Ana sayfa:** bugün nereden devam edileceği, sayaçlar, alanlara göre pastel kutular.

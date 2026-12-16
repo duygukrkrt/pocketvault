@@ -16,6 +16,7 @@ Kaydettiğini unutan öğrenciler için bir kart kutusu. Unutulan kartları solu
 - **Bugün nereden devam ediyoruz?:** Bugün bekleyen kart sayısı, sınava kalan gün, raftaki ve biten kartların sayacı, alanlara göre kutular (bir kutuya dokununca o alanın kartları açılır).
 - **Bugün sana bunu hatırlatalım:** Her gün tek bir eski kart seçilir: tozlanmış, arşive kalkmış ya da uzun zaman önce bitirilmiş. Gün içinde aynı kart kalır.
 - **Klavye kısayolları:** `/` aramaya, `N` yeni karta götürür.
+- **Kendi alanların:** "Biriktirdiklerin" yanındaki "Alanları düzenle" ile (ya da Daha fazla > Alanlarım) alan ekler, adını, rengini ve simgesini değiştirir, sıralar ya da silersin. En fazla 8 alan olur; 8 renk ve 14 simge seçilir. Adı değişen alanın bütün kartları yeni adı alır; alan silinirken kartlar seçtiğin başka alana taşınır, hiçbir kart kaybolmaz. Otomatik alan önerisi, adı değişmiş alana simgesi üzerinden ulaşır (örneğin kalkan simgeli alan "Siber" önerilerini alır). Alanlar yedeğe girer.
 
 **Unutmaya karşı**
 - **Solan kartlar:** Açılmayan her gün kart biraz daha gri olur. 10 günü geçen kart **Tozlu Raf**'a düşer, "Tozunu al" ile geri döner, 30 günde arşivlenir.
