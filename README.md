@@ -1,57 +1,65 @@
 # Saklıca
 
-*Aklında kalanlar, burada.*
+Saklıca, kaydettiğin şeyleri unutmanı engellemek için yapılmış küçük bir uygulama. Her karta neden kaydettiğini yazarsın. Belirlediğin tarihte o kart ana sayfada görünür.
 
-Bir şeyi kaydedip sonra unutuyor musun? Ben de. Saklıca, kaydettiklerini unutturmayan küçük bir kart kutusu. Her kartta **neden sakladığını** yazarsın, zamanı gelince sana yeniden hatırlatır.
-
-**Dene:** https://duygukrkrt.github.io/pocketvault/
+Canlı sürüm: https://duygukrkrt.github.io/pocketvault/
 
 <p>
   <img src="docs/ekran.png" alt="Saklıca ana ekranı" width="320">
 </p>
 
-## Neler yapar?
+## Özellikler
 
-- **Kart bırak:** başlık, neden, link ya da not, istersen belge. Alanlara göre (Ders, Proje, Kişisel…) ayır, kendi alanlarını yap.
-- **Zamanı gelince hatırlatır:** "Ne zaman döneceksin?" dersin, o gün ana sayfada karşına çıkar. Bildirim göndermez; telefonda hatırlatma için takvim dosyasını indirip takvimine ekle. Sınav tarihi girersen tekrarlar sıklaşır.
-- **Bitirince sorar:** tek cümlelik not. Yazdığın cevap "Tamamlananlar"da kalır, istersen 1, 3, 7 ve 14 gün sonra tekrar eder.
-- **Unutulanı fark eder:** açmadığın kartlar soluklaşır, "Tozlu Raf"a düşer.
-- **Yarım kalanlar:** kartlara "Son durum" ve "Sıradaki adım" yazarsın.
-- **Kartları birbirine bağla:** bağlantılar "Bilgi haritası"nda ağ olarak görünür.
-- **Zaman kapsülü:** bir kartı belirlediğin güne kadar kilitle.
-- **Hafıza raporu:** neyi ne kadar hatırladığını gösterir.
-- **Hızlı ekleme, takvime aktarma, yedek:** "Daha fazla" ekranında.
+- Kart ekleme: başlık, neden, link veya not. İstersen belge de ekleyebilirsin. Kartları Ders, Proje, Kişisel gibi alanlara ayırabilir, kendi alanlarını oluşturabilirsin.
+- Hatırlatma: bir kart için "ne zaman döneceğim" tarihi seçersin ve o gün kart ana sayfada çıkar. Uygulama bildirim göndermez. Telefonda hatırlatma istersen kartın takvim dosyasını indirip takvimine ekleyebilirsin. Sınav tarihi girersen tekrarlar sınava yaklaştıkça sıklaşır.
+- Tekrar: bir kartı bitirdiğinde tek cümlelik bir not yazarsın. Bu not "Tamamlananlar" listesinde durur. İstersen 1, 3, 7 ve 14 gün sonra yeniden sorulur.
+- Unutulan kartlar: uzun süre açmadığın kartlar soluk görünür ve "Tozlu Raf" listesine geçer.
+- Yarım kalan işler: kartlara "Son durum" ve "Sıradaki adım" yazabilirsin.
+- Bağlantılar: kartları birbirine bağlayabilirsin. Bağlantılar "Bilgi haritası" ekranında görünür.
+- Zaman kapsülü: bir kartı seçtiğin tarihe kadar kilitleyebilirsin.
+- Hafıza raporu: hangi kartları ne kadar hatırladığını gösterir.
+- Hızlı ekleme, takvime aktarma ve yedekleme: "Daha fazla" ekranında.
 
-## Kullanmak
+## Kullanım
 
-Kurulum yok, hesap yok. Siteyi aç, telefonda "Ana ekrana ekle" de, uygulama gibi kullan. Bir kez açtıktan sonra internetsiz de açılacak şekilde hazırlandı.
+Kurulum ya da hesap gerekmez. Siteyi aç. Telefonda "Ana ekrana ekle" seçeneğiyle uygulama gibi kullanabilirsin. Siteyi bir kez açtıktan sonra internet bağlantısı olmadan da açılır.
 
-**Önemli:** kartların yalnızca bu tarayıcıda durur ve şifrelenmez. Tarayıcı verisini silersen kaybolur, bu yüzden arada **Daha fazla → Yedeği indir** de. Parola ya da kimlik bilgisi içeren belge ekleme.
+Kartlar yalnızca kullandığın tarayıcıda saklanır ve şifrelenmez. Tarayıcının site verilerini silersen kartlar da silinir. Bu yüzden düzenli olarak "Daha fazla" ekranından "Yedeği indir" seçeneğini kullan. Parola ya da kimlik bilgisi içeren bir belgeyi karta ekleme.
 
-Kartların hiçbir yere gönderilmez. Tek dış istek, isteğe bağlı geri bildirim formu: yazdığın cevaplar [Web3Forms](https://web3forms.com) üzerinden bana ulaşır, ad ve e-posta sorulmaz.
+Kartlar hiçbir sunucuya gönderilmez. Tek dış bağlantı isteğe bağlı geri bildirim formudur. Formda yazdığın cevaplar [Web3Forms](https://web3forms.com) üzerinden iletilir.
 
 ## Kendi sitende yayınlamak
 
-1. GitHub'da **Settings → Pages → Source: GitHub Actions** seç.
-2. `main` dalına yükle. Testler geçerse site kendiliğinden yayınlanır.
+1. GitHub'da repo ayarlarından **Settings → Pages** bölümünü aç ve **Source** olarak **GitHub Actions** seç.
+2. Değişiklikleri `main` dalına gönder. Testler geçerse site otomatik olarak yayınlanır.
 
-## Geliştirmek
+## Geliştirme
 
-Düz HTML, CSS ve JavaScript; derleme yok. Sayfayı denemek için `npm run serve`, sonra `http://localhost:4173`.
+Proje HTML, CSS ve JavaScript ile yazıldı. Derleme adımı yok.
+
+Siteyi yerelde çalıştırmak için:
 
 ```
-npm test      # birim testleri (Node 20+)
+npm run serve
+```
+
+Ardından tarayıcıda `http://localhost:4173` adresini aç.
+
+Testler için:
+
+```
+npm test      # birim testleri (Node 20 ve üzeri)
 npm run e2e   # tarayıcı testleri (Playwright)
 ```
 
-`logic.js` saf mantığı, `app.js` arayüzü taşır. Testler üç farklı saat diliminde çalışır.
+`logic.js` içinde uygulamanın hesaplama kısmı, `app.js` içinde ekran kodu bulunur. Birim testleri CI'da üç farklı saat diliminde çalışır.
 
-> Uygulama eskiden PocketVault adıyla geliştirildi. Eski kullanıcıların kartları kaybolmasın diye depolama anahtarları (`pocketvault.*`) bilerek değiştirilmedi.
+Uygulama önceden PocketVault adıyla geliştirildi. Eski kullanıcıların kartlarını kaybetmemesi için tarayıcıdaki depolama anahtarları (`pocketvault.*`) bilerek değiştirilmedi.
 
-## Sırada ne var?
+## Yol haritası
 
-Kullanıcıların söylediklerine göre belirlenecek. Aklımdakiler: haritada yakınlaştırma, 5 dakikalık tekrar oturumu, başka cihazla eşitleme.
+Öncelik, kullanıcılardan gelen geri bildirimlere göre belirlenecek. Şu an planlanan konular: haritada yakınlaştırma, 5 dakikalık tekrar oturumu ve cihazlar arası eşitleme.
 
 ## Lisans
 
-MIT. Ayrıntı için [LICENSE](LICENSE). Yazı tipi Inter'in lisansı `fonts` klasöründedir.
+MIT lisanslıdır. Ayrıntılar için [LICENSE](LICENSE) dosyasına bak. Inter yazı tipinin lisansı `fonts` klasöründedir.
