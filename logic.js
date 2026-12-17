@@ -24,6 +24,7 @@
   const SPACE_ICONS = ['book', 'code', 'user', 'bulb', 'shield', 'briefcase', 'heart', 'star', 'home', 'music', 'camera', 'plane', 'dumbbell', 'wallet'];
   const MAX_SPACES = 8;
   const MAX_SPACE_NAME = 20;
+  const MAX_LINKS = 8;    // bir karttan en fazla bu kadar kart bağlanır
   const MAX_NOTE = 160;   // son durum ve sıradaki adım uzunluğu
   const ENERGIES = { low: 'Yorgunum', focus: 'Odaklıyım', curious: 'Meraklıyım' };
   const MAX_TAGS = 5;          // bir kartta en fazla 5 etiket
@@ -236,6 +237,7 @@
       space: data.space, minutes: Number(data.minutes), energy: data.energy,
       due: clampDue(data.due, unlockAt, examAt), unlockAt, examAt,
       tags: parseTags(data.tags),
+      links: data.links === undefined ? card.links : data.links,
       lastState: data.lastState === undefined ? card.lastState : data.lastState,
       nextStep: data.nextStep === undefined ? card.nextStep : data.nextStep,
       fileName: data.fileName === undefined ? card.fileName : data.fileName,
@@ -319,6 +321,214 @@
     const rank = (item) => hashText(`${t}|${item.card.id}`);
     pool.sort((a, b) => rank(a) - rank(b) || a.card.id.localeCompare(b.card.id));
     return { ...pool[((skip % pool.length) + pool.length) % pool.length], total: pool.length };
+  }
+
+  /* ---------- Bağlantılar, zincirleme kart ve harita ---------- */
+
+  // Kimliği olmayan kartlara giden bağlantıları siler (örneğin yedekten kısmen yükleme sonrası).
+  function pruneLinks(cards) {
+    const ids = new Set(cards.map((c) => c.id));
+    let removed = 0;
+    for (const c of cards) {
+      const kept = c.links.filter((id) => ids.has(id) && id !== c.id);
+      removed += c.links.length - kept.length;
+      c.links = kept;
+    }
+    return removed;
+  }
+
+  // Kartlar silinince onlara giden bağlantılar da silinir, bozuk bağlantı kalmaz.
+  function unlinkCards(cards, ids) {
+    const gone = new Set(ids);
+    let changed = 0;
+    for (const c of cards) {
+      if (c.links.some((id) => gone.has(id))) {
+        c.links = c.links.filter((id) => !gone.has(id));
+        changed += 1;
+      }
+    }
+    return changed;
+  }
+
+  // Bağlantı iki yönlüdür: kartın bağladıkları ve kartı bağlayanlar. Silinmiş kartlar sayılmaz.
+  function relatedCards(card, cards) {
+    const byId = new Map(cards.map((c) => [c.id, c]));
+    const out = [];
+    const add = (c) => { if (c && c.id !== card.id && !out.includes(c)) out.push(c); };
+    for (const id of card.links) add(byId.get(id));
+    for (const c of cards) if (c.links.includes(card.id)) add(c);
+    return out;
+  }
+
+  // Bağlantı seçicide aranan kart: kendisi, zaten seçilenler ve kilitli kapsüller çıkmaz.
+  function linkCandidates(cards, { selfId = '', chosen = [], query = '', now = Date.now(), limit = 6 } = {}) {
+    const q = lower(query.trim());
+    return cards
+      .filter((c) => c.id !== selfId && !chosen.includes(c.id) && !isLocked(c, now))
+      .filter((c) => !q || lower(`${c.title} ${(c.tags || []).join(' ')}`).includes(q))
+      .sort((a, b) => b.touchedAt - a.touchedAt)
+      .slice(0, limit);
+  }
+
+  // Biten ve tekrar bekleyen kartlar: başlık, sebep, "ne çıktı", alan, etiket ve bağlantı değişir.
+  // Bitirme zamanı, tekrar sırası ve hatırlama geçmişi korunur, hafıza raporu bozulmaz.
+  const canEditFinished = (c) => Boolean(c.doneAt);
+  function editFinished(card, data, now = Date.now()) {
+    const title = str(data.title, 80).trim();
+    const reason = str(data.reason, 160).trim();
+    const outcome = str(data.outcome, 500).trim();
+    if (!title || !reason) return { ok: false, error: 'Başlık ve sebep boş olamaz.' };
+    if (!outcome) return { ok: false, error: '"Ne çıktı" boş olamaz.' };
+    const next = normalizeCard({
+      ...card, title, reason, outcome,
+      space: data.space === undefined ? card.space : data.space,
+      tags: data.tags === undefined ? card.tags : parseTags(data.tags),
+      links: data.links === undefined ? card.links : data.links,
+      sample: false,
+    }, now);
+    Object.assign(card, next);
+    return { ok: true };
+  }
+
+  // Kilitli kapsülün yalnızca başlığı düzeltilebilir; içeriği forma hiç konmaz.
+  function renameCard(card, title) {
+    const clean = str(title, 80).trim();
+    if (!clean) return false;
+    card.title = clean;
+    if (card.sample) card.sample = false;
+    return true;
+  }
+
+  // Bilgi haritası: bağlantısı olan kartlar düğüm, bağlantılar kenar. Her çağrıda aynı sonucu verir.
+  const MAP_MAX_NODES = 120;
+  function buildGraph(cards) {
+    const byId = new Map(cards.map((c) => [c.id, c]));
+    const pairs = new Map();
+    for (const c of cards) {
+      for (const id of c.links) {
+        if (!byId.has(id) || id === c.id) continue;
+        const key = c.id < id ? `${c.id}|${id}` : `${id}|${c.id}`;
+        if (!pairs.has(key)) pairs.set(key, { from: c.id, to: id });
+      }
+    }
+    const degree = new Map();
+    for (const { from, to } of pairs.values()) {
+      degree.set(from, (degree.get(from) || 0) + 1);
+      degree.set(to, (degree.get(to) || 0) + 1);
+    }
+    let ids = [...degree.keys()].sort();
+    const truncated = ids.length > MAP_MAX_NODES;
+    if (truncated) ids = ids.sort((a, b) => degree.get(b) - degree.get(a) || (a < b ? -1 : 1)).slice(0, MAP_MAX_NODES).sort();
+    const keep = new Set(ids);
+    const edges = [...pairs.values()].filter((e) => keep.has(e.from) && keep.has(e.to));
+    const nodes = ids.map((id) => {
+      const c = byId.get(id);
+      return { id, title: c.title, space: c.space, done: Boolean(c.doneAt), degree: edges.filter((e) => e.from === id || e.to === id).length };
+    });
+
+    // Bağlı gruplar (en büyük başta)
+    const parent = new Map(ids.map((id) => [id, id]));
+    const find = (x) => { while (parent.get(x) !== x) { parent.set(x, parent.get(parent.get(x))); x = parent.get(x); } return x; };
+    for (const e of edges) parent.set(find(e.from), find(e.to));
+    const groups = new Map();
+    for (const n of nodes) {
+      const root = find(n.id);
+      if (!groups.has(root)) groups.set(root, []);
+      groups.get(root).push(n);
+    }
+    const list = [...groups.values()].sort((a, b) => b.length - a.length || (a[0].id < b[0].id ? -1 : 1));
+    return { nodes, edges, groups: list, truncated };
+  }
+
+  // Kuvvet yönelimli yerleşim (tek bağlı grup için): rastgelelik yok, aynı veri aynı resmi verir.
+  function forceLayout(n, links) {
+    const pos = Array.from({ length: n }, (_, i) => {
+      const a = (2 * Math.PI * i) / n;
+      return { x: Math.cos(a) * 100 + Math.cos(i * 2.4) * 10, y: Math.sin(a) * 100 + Math.sin(i * 2.4) * 10, dx: 0, dy: 0 };
+    });
+    const k = 60;
+    let temp = 40;
+    for (let step = 0; step < 300; step += 1) {
+      for (const p of pos) { p.dx = 0; p.dy = 0; }
+      for (let i = 0; i < n; i += 1) {
+        for (let j = i + 1; j < n; j += 1) {
+          let ex = pos[i].x - pos[j].x;
+          let ey = pos[i].y - pos[j].y;
+          let d = Math.hypot(ex, ey);
+          if (d < 0.01) { ex = 0.01 * (i + 1); ey = 0.01 * (j + 1); d = Math.hypot(ex, ey); }
+          const f = (k * k) / d;
+          pos[i].dx += (ex / d) * f; pos[i].dy += (ey / d) * f;
+          pos[j].dx -= (ex / d) * f; pos[j].dy -= (ey / d) * f;
+        }
+      }
+      for (const [a, b] of links) {
+        const ex = pos[a].x - pos[b].x;
+        const ey = pos[a].y - pos[b].y;
+        const d = Math.hypot(ex, ey) || 0.01;
+        const f = (d * d) / k;
+        pos[a].dx -= (ex / d) * f; pos[a].dy -= (ey / d) * f;
+        pos[b].dx += (ex / d) * f; pos[b].dy += (ey / d) * f;
+      }
+      for (const p of pos) {
+        p.dx -= p.x * 0.3; p.dy -= p.y * 0.3;   // merkeze hafif çekim
+        const d = Math.hypot(p.dx, p.dy) || 1;
+        const m = Math.min(d, temp);
+        p.x += (p.dx / d) * m; p.y += (p.dy / d) * m;
+      }
+      temp = Math.max(temp * 0.97, 0.5);
+    }
+    return pos;
+  }
+
+  // Her bağlı grup kendi başına yerleşir, sonra gruplar çerçeveye dizilir (1-3 grup alt alta, daha fazlası ızgara).
+  // Koordinatlar 0..size içindedir; aynı veri her zaman aynı sonucu verir.
+  function layoutGraph(nodes, edges, size = 600, pad = 56) {
+    if (!nodes.length) return [];
+    const index = new Map(nodes.map((node, i) => [node.id, i]));
+    const links = edges.map((e) => [index.get(e.from), index.get(e.to)]);
+    const parent = nodes.map((_, i) => i);
+    const find = (x) => { while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; };
+    for (const [a, b] of links) parent[find(a)] = find(b);
+    const byRoot = new Map();
+    nodes.forEach((_, i) => {
+      const r = find(i);
+      if (!byRoot.has(r)) byRoot.set(r, []);
+      byRoot.get(r).push(i);
+    });
+    const comps = [...byRoot.values()].sort((a, b) => b.length - a.length || a[0] - b[0]);
+
+    // Hücreler: az grup alt alta (boyu grup büyüklüğüne göre), çok grup eşit ızgara
+    const cols = comps.length <= 3 ? 1 : Math.ceil(Math.sqrt(comps.length));
+    const rows = Math.ceil(comps.length / cols);
+    const cells = [];
+    if (cols === 1) {
+      const weights = comps.map((c) => Math.sqrt(c.length) + 0.8);
+      const total = weights.reduce((a, b) => a + b, 0);
+      let y = 0;
+      weights.forEach((w) => { const h = (size * w) / total; cells.push({ x: 0, y, w: size, h }); y += h; });
+    } else {
+      comps.forEach((_, i) => cells.push({ x: (i % cols) * (size / cols), y: Math.floor(i / cols) * (size / rows), w: size / cols, h: size / rows }));
+    }
+
+    const out = new Array(nodes.length);
+    comps.forEach((members, ci) => {
+      const cell = cells[ci];
+      const local = new Map(members.map((m, li) => [m, li]));
+      const pos = forceLayout(members.length, links.filter(([a, b]) => local.has(a) && local.has(b)).map(([a, b]) => [local.get(a), local.get(b)]));
+      const xs = pos.map((p) => p.x);
+      const ys = pos.map((p) => p.y);
+      const minX = Math.min(...xs); const maxX = Math.max(...xs);
+      const minY = Math.min(...ys); const maxY = Math.max(...ys);
+      const margin = Math.min(pad, cell.w / 4, cell.h / 4);
+      const fit = Math.min((cell.w - 2 * margin) / ((maxX - minX) || 1), (cell.h - 2 * margin) / ((maxY - minY) || 1));
+      const scale = Math.min(fit, 3.8);   // küçük gruplar aşırı uzamasın
+      const offX = cell.x + (cell.w - (maxX - minX) * scale) / 2;
+      const offY = cell.y + (cell.h - (maxY - minY) * scale) / 2;
+      members.forEach((m, li) => {
+        out[m] = { ...nodes[m], x: Math.round((pos[li].x - minX) * scale + offX), y: Math.round((pos[li].y - minY) * scale + offY) };
+      });
+    });
+    return out;
   }
 
   // NEREDE KALMIŞTIM?: son durumu ya da sıradaki adımı yazılmış açık kartlar, en son dokunulan başta.
@@ -441,6 +651,17 @@
   const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
   const num = (v) => (Number.isFinite(v) && v > 0 ? v : 0);
 
+  // Bağlantı kimlikleri: geçerli biçimde, tekrarsız, kendine değil, en fazla MAX_LINKS tane.
+  function cleanLinks(raw, ownId) {
+    if (!Array.isArray(raw)) return [];
+    const out = [];
+    for (const id of raw) {
+      if (typeof id === 'string' && /^[\w-]{1,64}$/.test(id) && id !== ownId && !out.includes(id)) out.push(id);
+      if (out.length >= MAX_LINKS) break;
+    }
+    return out;
+  }
+
   // Bilinmeyen ya da bozuk bir kaydı geçerli karta çevirir; kurtarılamazsa null döner.
   function normalizeCard(raw, now = Date.now()) {
     if (!raw || typeof raw !== 'object') return null;
@@ -449,8 +670,9 @@
     if (!title || !reason) return null;
     const minutes = Number.isFinite(raw.minutes) ? Math.min(Math.max(Math.round(raw.minutes), 1), 600) : 10;
     const touchedAt = num(raw.touchedAt) || num(raw.createdAt) || now;
+    const id = typeof raw.id === 'string' && /^[\w-]{1,64}$/.test(raw.id) ? raw.id : newId();
     const card = {
-      id: typeof raw.id === 'string' && /^[\w-]{1,64}$/.test(raw.id) ? raw.id : newId(),
+      id,
       title,
       reason,
       body: str(raw.body, 5000).trim(),
@@ -462,6 +684,7 @@
       examAt: isDateKey(raw.examAt) ? raw.examAt : '',
       tags: Array.isArray(raw.tags) ? parseTags(raw.tags.filter((t) => typeof t === 'string').join(' ')) : [],
       fileName: str(raw.fileName, 200),
+      links: cleanLinks(raw.links, id),
       lastState: str(raw.lastState, MAX_NOTE).replace(/\s+/g, ' ').trim(),   // Nerede kalmıştım?
       nextStep: str(raw.nextStep, MAX_NOTE).replace(/\s+/g, ' ').trim(),
       createdAt: num(raw.createdAt) || touchedAt,
@@ -494,6 +717,7 @@
       const card = normalizeCard(raw, now);
       if (card && !seen.has(card.id)) { cards.push(card); seen.add(card.id); }
     }
+    pruneLinks(cards);
     const spaces = !Array.isArray(data) && Array.isArray(data.spaces) ? normalizeSpaces(data.spaces) : defaultSpaces();
     reconcileSpaces(spaces, cards);
     return { cards, spaces, dropped: list.length - cards.length, valid: true };
@@ -919,6 +1143,7 @@
     groups, summary, weekStrip, doneList, discover, effectiveMinutes,
     dateRange, search, isUrl, linkKind, suggest,
     clampDue, checkCardFields, canEdit, editCard,
+    MAX_LINKS, pruneLinks, unlinkCards, relatedCards, linkCandidates, canEditFinished, editFinished, renameCard, buildGraph, layoutGraph,
     memoryReport, memoryReportMarkdown, MEMORY_MIN_EVENTS,
     resumeList, MAX_NOTE,
     SPACE_COLORS, SPACE_ICONS, MAX_SPACES, MAX_SPACE_NAME,

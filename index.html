@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src https://api.web3forms.com; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>Saklıca</title>
-  <meta name="description" content="Aklında kalanlar, burada. Saklıca, kaydettiklerini unutturmayan kart kutusu: unutulan kartları solduran, aralıklı tekrar yaptıran, boş vaktine uyan kartı öneren uygulama.">
+  <meta name="description" content="Saklıca: kaydettiklerini unutmamak için kart kutusu. Aralıklı tekrar, sınav günü, bağlı kartlar. Hesap yok, veriler tarayıcıda durur.">
   <meta property="og:title" content="Saklıca">
   <meta property="og:description" content="Aklında kalanlar, burada.">
-  <meta name="theme-color" content="#f2facd">
+  <meta name="theme-color" content="#4a3525">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
@@ -28,7 +28,7 @@
       <button type="button" data-view="home" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg><span>Ana sayfa</span></button>
       <button type="button" data-view="cards" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="2"/><path d="M7 4h10"/></svg><span>Kartlar</span></button>
       <button type="button" id="add-button" aria-label="Kart ekle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="add-label" aria-hidden="true">Yeni kart</span></button>
-      <button type="button" data-view="timeline" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg><span>Ne çıktı?</span></button>
+      <button type="button" data-view="timeline" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg><span>Tamamlananlar</span></button>
       <button type="button" data-view="more" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18" cy="12" r="1.2"/></svg><span>Daha fazla</span></button>
     </nav>
   </aside>
@@ -36,58 +36,72 @@
   <main>
     <p id="storage-error" class="error" role="alert" hidden></p>
     <div id="sample-banner" class="banner" hidden>
-      <p><strong>Saklıca'yı tanıman için birkaç kart bıraktık.</strong> Solan, kilitli ve tekrar bekleyen kartlar nasıl görünür, buradan bakabilirsin.</p>
+      <p><strong>Örnek kartlar yüklü.</strong></p>
       <button type="button" id="clear-samples">Örnekleri kaldır</button>
     </div>
 
     <form id="add-form" class="panel" hidden>
       <h2 id="form-title">Yeni kart</h2>
-      <p id="form-hint" class="form-hint">Kaybolmasın, buraya bırakalım.</p>
-      <label>Başlık <input name="title" maxlength="80" required autocomplete="off"></label>
-      <label>Neden kaydediyorsun? <input name="reason" maxlength="160" required autocomplete="off"></label>
-      <label>Link ya da not <span class="opt">isteğe bağlı</span> <textarea name="body" rows="3" maxlength="5000"></textarea></label>
+      <p id="form-hint" class="form-hint" hidden></p>
+      <label>Başlık <input name="title" maxlength="80" required autocomplete="off" placeholder="Örn: Türevde zincir kuralı"></label>
+      <label>Neden kaydediyorsun? <input name="reason" maxlength="160" required autocomplete="off" placeholder="Örn: Vize öncesi hızlıca hatırlamak için"></label>
       <div id="suggest" class="suggest" role="status" hidden></div>
-      <label>Son durum <span class="opt">isteğe bağlı, nerede kaldın?</span>
-        <input name="lastState" maxlength="160" autocomplete="off" placeholder="Giriş sayfası bitti">
-      </label>
-      <label>Sıradaki adım <span class="opt">isteğe bağlı</span>
-        <input name="nextStep" maxlength="160" autocomplete="off" placeholder="Form doğrulamasını yaz">
-      </label>
-      <label>Belge <span class="opt">isteğe bağlı, en fazla 5 MB</span> <input name="file" type="file">
-        <small class="meta">PDF ve resimler yeni sekmede açılır, diğer dosyalar (örneğin .pptx) indirilir.</small>
-      </label>
-      <label id="remove-file" class="inline" hidden><input type="checkbox" name="removeFile"> <span>Mevcut belgeyi kaldır: <strong id="current-file"></strong></span></label>
+      <details id="more-fields" class="more-fields">
+        <summary>+ Daha fazla seçenek</summary>
+        <div class="more-body">
+          <label>Link ya da not <span class="opt">isteğe bağlı</span> <textarea name="body" rows="3" maxlength="5000" placeholder="Kısa bir not ya da bağlantı"></textarea></label>
       <div class="row">
         <label>Alan
           <select name="space"></select>
         </label>
-        <label>Kaç dakika sürer? <input name="minutes" type="number" min="1" max="600" value="10" required></label>
+        <label>Süre (dk) <input name="minutes" type="number" min="1" max="600" value="10" required></label>
       </div>
       <div class="row">
-        <label>Ne zaman döneceksin? <input name="due" type="date" required></label>
-        <label>Hangi ruh haline uyar?
+        <label>Dönüş tarihi <input name="due" type="date" required></label>
+        <label>Ruh hali
           <select name="energy">
             <option value="">Fark etmez</option>
-            <option value="low">Yorgunum (pasif okuma / izleme)</option>
-            <option value="focus">Odaklıyım (kodlama / analiz)</option>
-            <option value="curious">Meraklıyım (ilham / araştırma)</option>
+            <option value="low">Yorgun (okuma, izleme)</option>
+            <option value="focus">Odaklı (kodlama, analiz)</option>
+            <option value="curious">Meraklı (ilham, araştırma)</option>
           </select>
         </label>
       </div>
-      <label>Etiketler <span class="opt">isteğe bağlı, boşluk ya da virgülle ayır</span>
+      <label>Etiketler <span class="opt">boşlukla ya da virgülle ayır</span>
         <input name="tags" maxlength="120" autocomplete="off" placeholder="web, vize, owasp">
       </label>
       <div id="tag-suggest" class="tag-suggest" hidden></div>
-      <div class="row">
-        <label>Sınav tarihi <span class="opt">isteğe bağlı</span>
-          <input name="examAt" type="date">
-          <small class="meta">Sınav yaklaştıkça tekrarlar sıklaşır.</small>
-        </label>
-        <label>Zaman kapsülü <span class="opt">isteğe bağlı</span>
-          <input name="unlockAt" type="date">
-          <small class="meta">O tarihe kadar içerik gizli kalır ve açılamaz.</small>
-        </label>
-      </div>
+          <label>Son durum <span class="opt">nerede kaldın?</span>
+            <input name="lastState" maxlength="160" autocomplete="off" placeholder="Giriş sayfası bitti">
+          </label>
+          <label>Sıradaki adım
+            <input name="nextStep" maxlength="160" autocomplete="off" placeholder="Form doğrulamasını yaz">
+          </label>
+          <label>Belge <span class="opt">en fazla 5 MB</span>
+            <input name="file" type="file" class="file-input">
+            <span class="file-pick"><span class="file-btn">Dosya seç</span><span id="file-name" class="file-name">Dosya seçilmedi</span></span>
+            <small class="meta">PDF ve resimler yeni sekmede açılır, diğerleri indirilir.</small>
+          </label>
+          <label id="remove-file" class="inline" hidden><input type="checkbox" name="removeFile"> <span>Mevcut belgeyi kaldır: <strong id="current-file"></strong></span></label>
+          <div class="links-field">
+            <label>Bağlı kartlar <span class="opt">en fazla 8</span>
+              <input id="link-search" autocomplete="off" placeholder="Kart adı ya da etiket ara">
+            </label>
+            <ul id="link-chosen" class="link-chips" aria-label="Bağlı kartlar" hidden></ul>
+            <ul id="link-results" class="link-results" hidden></ul>
+          </div>
+          <div class="row">
+            <label>Sınav tarihi
+              <input name="examAt" type="date">
+              <small class="meta">Sınav yaklaştıkça tekrarlar sıklaşır.</small>
+            </label>
+            <label>Zaman kapsülü
+              <input name="unlockAt" type="date">
+              <small class="meta">O tarihe kadar içerik gizli kalır.</small>
+            </label>
+          </div>
+        </div>
+      </details>
       <p id="form-error" class="error" role="alert" hidden></p>
       <div class="actions">
         <button id="form-submit" class="primary">Kartı ekle</button>
@@ -100,7 +114,7 @@
         <div class="home-col">
           <div class="hero">
             <p id="home-date" class="hero-date"></p>
-            <h2 class="hero-title">Bugün nereden devam ediyoruz?</h2>
+            <h2 class="hero-title">Bugün</h2>
             <p id="home-lead" class="hero-lead"></p>
           </div>
           <ul id="home-figures" class="figures" aria-label="Genel durum"></ul>
@@ -112,7 +126,7 @@
             <p id="home-week-note" class="week-note"></p>
             <ul id="home-week" class="week" aria-label="Önümüzdeki 7 gün"></ul>
           </section>
-          <section class="home-spaces">
+          <section class="home-spaces" hidden>
             <div class="section-head">
               <h2 class="section-title">Biriktirdiklerin</h2>
               <button type="button" id="edit-spaces" class="ghost small">Alanları düzenle</button>
@@ -121,22 +135,15 @@
           </section>
         </div>
         <div class="home-col">
-          <section id="resume" class="resume" hidden>
-            <div class="section-head">
-              <h2 class="section-title">Kaldığın yerden devam et</h2>
-            </div>
-            <ul id="resume-list" class="resume-list"></ul>
-            <p id="resume-hint" class="meta" hidden>Bir karta "Son durum" ve "Sıradaki adım" yazarsan, buradan kaldığın yerden devam edersin.</p>
-          </section>
           <section id="discover" class="discover" hidden>
-            <h2 class="discover-head">Bugün sana bunu hatırlatalım</h2>
+            <h2 class="discover-head">Günün kartı</h2>
             <p id="discover-lead" class="discover-lead"></p>
             <div id="discover-card" class="discover-card"></div>
             <div id="discover-actions" class="actions"></div>
           </section>
           <section class="home-today">
             <div class="list-head">
-              <h2 class="section-title">Yeniden bakma zamanı</h2>
+              <h2 class="section-title">Bekleyenler</h2>
               <button type="button" id="home-all" class="ghost small" hidden>Hepsini gör</button>
             </div>
             <ul id="home-list" class="cards"></ul>
@@ -150,7 +157,7 @@
       <div class="cards-layout">
       <aside class="side">
       <label class="search">
-        <span class="sr">Kartlarında ara</span>
+        <span class="sr">Kartlarda ara</span>
         <input type="search" id="search" placeholder="Ara: “geçen hafta web” ya da #etiket" autocomplete="off">
       </label>
 
@@ -166,18 +173,25 @@
         <ul id="week" aria-label="Önümüzdeki 7 gün"></ul>
         <div id="spaces" class="spaces" role="group" aria-label="Alana göre süz"></div>
         <div class="filters">
-          <label>Boş vaktin
+          <label>Süre
             <select id="time-filter">
               <option value="">Fark etmez</option><option value="10">10 dakika</option>
               <option value="30">30 dakika</option><option value="60">1 saat</option>
             </select>
           </label>
-          <label>Kafam ne durumda?
+          <label>Sıralama
+            <select id="sort-order">
+              <option value="">Önerilen</option>
+              <option value="due">Dönüş tarihi</option>
+              <option value="new">En yeni</option>
+            </select>
+          </label>
+          <label>Ruh hali
             <select id="energy-filter">
               <option value="">Fark etmez</option>
-              <option value="low">Yorgunum</option>
-              <option value="focus">Odaklıyım</option>
-              <option value="curious">Meraklıyım</option>
+              <option value="low">Yorgun</option>
+              <option value="focus">Odaklı</option>
+              <option value="curious">Meraklı</option>
             </select>
           </label>
         </div>
@@ -185,6 +199,13 @@
 
       </aside>
       <div class="flow">
+      <section id="resume" class="resume" hidden>
+        <div class="section-head">
+          <h2 class="section-title">Yarım kalanlar</h2>
+        </div>
+        <ul id="resume-list" class="resume-list"></ul>
+        <p id="resume-hint" class="meta" hidden>Karta "Son durum" ve "Sıradaki adım" yazarsan burada görünür.</p>
+      </section>
       <div class="list-head">
         <h2 id="list-title" class="section-title">Sıradakiler</h2>
         <button type="button" id="select-toggle" class="ghost small" aria-pressed="false">Seç</button>
@@ -201,11 +222,11 @@
         <ul id="capsules" class="cards"></ul>
       </section>
 
-      <section id="dusty-section" class="shelf" hidden>
-        <h2 class="section-title">Tozlu Raf</h2>
-        <p class="help">10 günden uzun süredir açmadığın kartlar. “Tozunu al” dersen kart geri döner, 30 güne varırsa arşive taşınır.</p>
+      <details id="dusty-section" class="shelf drawer" hidden>
+        <summary>Tozlu Raf <span id="dusty-count"></span></summary>
+        <p class="help">10+ gün açılmayan kartlar. İncelersen listeye döner, 30 günde arşive gider.</p>
         <ul id="dusty" class="cards"></ul>
-      </section>
+      </details>
 
       <details id="archive-section" class="shelf" hidden>
         <summary>Arşiv <span id="archive-count"></span></summary>
@@ -222,7 +243,7 @@
         <p id="report-note" class="meta"></p>
       </section>
       <section id="memory" class="panel memory">
-        <h2>Hafıza raporun</h2>
+        <h2>Hafıza raporu</h2>
         <p id="memory-lead" class="meta"></p>
         <ul id="memory-insights" class="insights"></ul>
         <div id="memory-spaces" hidden>
@@ -234,15 +255,39 @@
         </div>
         <p id="memory-status" class="meta" role="status"></p>
       </section>
-      <h2 class="section-title">Ne çıktı?</h2>
+      <h2 class="section-title">Tamamlananlar</h2>
       <ol id="timeline" class="cards"></ol>
-      <p id="timeline-empty" class="empty">Henüz bir kartı bitirmedin. Bitirdiklerin ve onlardan ne çıktığı burada görünür.</p>
+      <p id="timeline-empty" class="empty">Henüz biten kart yok.</p>
+    </section>
+
+    <section id="map-view" hidden>
+      <div class="panel map-panel">
+        <div class="section-head">
+          <h2 class="section-title">Bilgi haritası</h2>
+          <button type="button" id="map-back" class="ghost small">Ana sayfaya dön</button>
+        </div>
+        <p id="map-lead" class="meta"></p>
+        <div id="map-wrap" class="map-wrap" hidden>
+          <svg id="map-svg" viewBox="0 0 600 600" role="group" aria-label="Kartlar arasındaki bağlantılar"></svg>
+        </div>
+        <div id="map-detail" class="map-detail" aria-live="polite" hidden></div>
+        <div id="map-groups-wrap" hidden>
+          <h3>Bağlı gruplar</h3>
+          <ul id="map-groups" class="map-groups"></ul>
+        </div>
+      </div>
     </section>
 
     <section id="more-view" hidden>
+      <div class="panel home-map">
+        <h2>Bilgi haritası</h2>
+        <p id="home-map-note" class="meta"></p>
+        <div class="actions"><button type="button" id="open-map" class="primary">Haritayı aç</button></div>
+      </div>
+
       <div class="panel" id="spaces-panel">
         <h2>Alanlarım</h2>
-        <p>Kartlarını istediğin gibi grupla. Her alana ad, renk ve simge ver; en fazla 8 alan olur. Bir alanın adını değiştirirsen içindeki bütün kartlar yeni adı alır.</p>
+        <p>Her alana ad, renk ve simge ver. En fazla 8 alan olur. Adı değişen alanın kartları yeni adı alır.</p>
         <ul id="space-manager" class="space-manager"></ul>
         <div class="actions">
           <button type="button" id="add-space" class="primary">Alan ekle</button>
@@ -252,7 +297,7 @@
 
       <div class="panel">
         <h2>Yedek</h2>
-        <p>Kartların yalnızca bu tarayıcıda durur. Tarayıcı verisini silersen ya da başka cihaza geçersen kaybolur. Yedek dosyası kartlarını ve eklediğin belgeleri içerir.</p>
+        <p>Kartlar yalnızca bu tarayıcıda durur. Tarayıcı verisi silinirse ya da cihaz değişirse kaybolur. Yedek, kartları ve belgeleri içerir.</p>
         <div class="actions">
           <button type="button" id="export-button" class="primary">Yedeği indir</button>
           <button type="button" id="import-button">Yedekten yükle</button>
@@ -263,34 +308,41 @@
 
       <div class="panel">
         <h2>Hızlı ekleme</h2>
-        <p>Gezdiğin bir sayfayı tek tıkla kart yap. Aşağıdaki düğmeyi yer imleri çubuğuna sürükle. Sayfadayken tıklayınca Saklıca açılır, link ve başlık hazır gelir, sen yalnızca nedenini yazarsın.</p>
+        <p>Gezdiğin sayfayı tek tıkla kart yap. Düğmeyi yer imleri çubuğuna sürükle. Sayfadayken tıklayınca link ve başlık hazır gelir, sen nedenini yazarsın.</p>
         <div id="bookmarklet-tools">
           <p><a id="bookmarklet" class="bookmarklet" href="#" draggable="true">Saklıca'ya ekle</a></p>
           <div class="actions"><button type="button" id="copy-bookmarklet">Kodu kopyala</button></div>
-          <p class="meta">Yer imi çubuğu olmayan tarayıcıda (örneğin telefonda) kodu kopyalayıp yeni bir yer iminin adresi olarak yapıştır.</p>
+          <p class="meta">Yer imi çubuğu yoksa (telefon) kodu kopyalayıp yeni bir yer iminin adresine yapıştır.</p>
         </div>
         <p id="bookmarklet-note" class="meta"></p>
       </div>
 
       <div class="panel">
-        <h2>Takvime aktar</h2>
-        <p>Dönüş, tekrar ve sınav günlerini (.ics) takvim uygulamana ekle. Hatırlatmayı takvimin yapar, her etkinlik sabah 9'da çalar. Başlıklar takvim servisine de (örneğin Google Takvim) yazılır, istemezsen gizle.</p>
+        <h2>Telefonda hatırlatma</h2>
+        <p>Saklıca kendi bildirimini göndermez. Telefonda hatırlatma istiyorsan dönüş, tekrar ve sınav günlerini takvim dosyası (.ics) olarak indirip telefonun takvimine ekle; etkinlikler sabah 9'da çalar. Başlıklar takvim servisine de yazılır, istemezsen gizle.</p>
         <label class="check"><input type="checkbox" id="ics-hide"><span>Kart başlıklarını gizle</span></label>
         <button type="button" id="ics-button" class="primary">Takvim dosyasını indir</button>
         <p id="ics-status" class="meta" role="status"></p>
       </div>
 
+      <div class="panel" id="about">
+        <h2>Saklıca nedir?</h2>
+        <p>Kaydedip unuttuğun şeyler için bir kart kutusu. Kartta nedenini yazarsın, zamanı gelince uygulamayı açtığında karşına çıkar. Bildirim göndermez; telefonda hatırlatma için takvim dosyasını kullan. Hesap yok, veriler bu tarayıcıda durur.</p>
+      </div>
+
       <form id="message-form" class="panel">
-        <h2>Anonim mesaj bırak</h2>
-        <p>Nerede takıldığını ya da neyi eklememi istediğini yaz. Ad ve e-posta sorulmaz. Mesaj Web3Forms servisi üzerinden iletilir, servis IP adresini görebilir.</p>
+        <h2>Geri bildirim</h2>
+        <p>İstediğin soruyu cevapla. Ad ve e-posta sorulmaz. Mesaj Web3Forms üzerinden gelir, servis IP adresini görebilir.</p>
         <input type="checkbox" name="botcheck" class="trap" tabindex="-1" autocomplete="off">
-        <label>Mesajın <textarea name="message" rows="5" maxlength="2000" required></textarea></label>
+        <label>Neyi sevdin? <textarea name="liked" rows="3" maxlength="700"></textarea></label>
+        <label>Neyi değiştirirdin? <textarea name="change" rows="3" maxlength="700"></textarea></label>
+        <label>Nerede takıldın? <textarea name="stuck" rows="3" maxlength="700"></textarea></label>
         <p id="message-status" role="status"></p>
-        <button class="primary">Anonim gönder</button>
+        <button class="primary">Gönder</button>
       </form>
 
       <p class="meta about">Kısayollar: <kbd>/</kbd> ara, <kbd>N</kbd> yeni kart.</p>
-      <p class="meta about">Saklıca 2.4 · Kartların ve belgelerin yalnızca bu tarayıcıda saklanır ve şifrelenmez. Parola ya da kimlik bilgisi içeren belge ekleme.</p>
+      <p class="meta about">Saklıca 2.7 · Veriler bu tarayıcıda şifrelenmeden saklanır. Parola içeren belge ekleme.</p>
     </section>
   </main>
 

@@ -248,7 +248,8 @@ test('normalizeCard: bozuk kayıtları ayıklar, sınırlar uygular', () => {
     energy: 'hacker', due: 'yarın', snoozes: 99, body: 5,
   }, NOW);
   assert.equal(c.title.length, 80);
-  assert.equal(c.space, 'Kişisel');
+  assert.equal(c.space, 'Bilinmeyen');                   // özel alan adı geçerlidir; listede yoksa reconcileSpaces ekler
+  assert.equal(PV.normalizeCard({ title: 't', reason: 'r', space: 5 }, NOW).space, '');
   assert.equal(c.minutes, 600);
   assert.equal(c.energy, '');
   assert.equal(c.due, PV.today(NOW, 3));
@@ -418,9 +419,10 @@ test('weeklyReport: biten, tekrar, hatırlama oranı, en çok unutulan alan', ()
 
 test('toplu işlem: alan, etiket, silme', () => {
   const cards = [card({ id: '1' }), card({ id: '2' }), card({ id: '3', tags: ['a', 'b', 'c', 'd', 'e'] })];
-  assert.equal(PV.bulkSetSpace(cards, ['1', '3', 'yok'], 'Siber'), 2);
+  const spaces = PV.defaultSpaces();
+  assert.equal(PV.bulkSetSpace(cards, ['1', '3', 'yok'], 'Siber', spaces), 2);
   assert.deepEqual(cards.map((c) => c.space), ['Siber', 'Ders', 'Siber']);
-  assert.equal(PV.bulkSetSpace(cards, ['1'], 'Geçersiz'), 0);
+  assert.equal(PV.bulkSetSpace(cards, ['1'], 'Geçersiz', spaces), 0);
   assert.equal(PV.bulkAddTags(cards, ['1', '3'], '#yeni, x'), 2);
   assert.deepEqual(cards[0].tags, ['yeni', 'x']);
   assert.equal(cards[2].tags.length, 5);                 // üst sınır
@@ -632,4 +634,446 @@ test('editCard: kapsül tarihi koyulan kart kilitlenir, tekrar kartının geçmi
   assert.equal(done.outcome, 'Çıktı');
   assert.equal(done.repeat, true);
   assert.equal(done.step, step);
+});
+
+/* ---------- Kullanıcının kendi alanları (v2.3) ---------- */
+
+test('defaultSpaces: beş başlangıç alanı, her çağrıda yeni kopya', () => {
+  const a = PV.defaultSpaces();
+  assert.deepEqual(a.map((s) => s.name), ['Ders', 'Proje', 'Kişisel', 'İlham', 'Siber']);
+  a[0].name = 'Değişti';
+  assert.equal(PV.defaultSpaces()[0].name, 'Ders');
+  assert.ok(a.every((s) => PV.SPACE_COLORS.includes(s.color) && PV.SPACE_ICONS.includes(s.icon)));
+  assert.equal(PV.MAX_SPACES, 8);
+});
+
+test('normalizeSpaces: bozuk listeyi düzeltir, ad tekrarını ve sınırı uygular', () => {
+  assert.deepEqual(PV.normalizeSpaces(undefined).map((s) => s.name), ['Ders', 'Proje', 'Kişisel', 'İlham', 'Siber']);
+  assert.deepEqual(PV.normalizeSpaces([]).map((s) => s.name).length, 5);          // boşsa varsayılanlar
+  const out = PV.normalizeSpaces([
+    { name: '  Okul   işleri ', color: 'blue', icon: 'book' },
+    { name: 'okul işleri', color: 'green', icon: 'code' },                       // aynı ad (harf büyüklüğü önemsiz)
+    { name: 'A'.repeat(50), color: 'pembe', icon: 'ejderha' },                   // geçersiz renk ve simge
+    { name: '' }, null, 5,
+  ]);
+  assert.equal(out.length, 2);
+  assert.equal(out[0].name, 'Okul işleri');
+  assert.equal(out[1].name.length, PV.MAX_SPACE_NAME);
+  assert.ok(PV.SPACE_COLORS.includes(out[1].color));
+  assert.equal(out[1].icon, 'star');
+  const many = PV.normalizeSpaces(Array.from({ length: 20 }, (_, i) => ({ name: `Alan ${i}` })));
+  assert.equal(many.length, PV.MAX_SPACES);
+});
+
+test('addSpace: ekler; boş ad, aynı ad ve sekizinci sınırı reddeder', () => {
+  const spaces = PV.defaultSpaces();
+  const r = PV.addSpace(spaces, { name: ' Spor ', color: 'teal', icon: 'dumbbell' });
+  assert.equal(r.ok, true);
+  assert.deepEqual(spaces[5], { name: 'Spor', color: 'teal', icon: 'dumbbell' });
+  assert.match(PV.addSpace(spaces, { name: '   ' }).error, /boş olamaz/);
+  assert.match(PV.addSpace(spaces, { name: 'spor' }).error, /zaten var/);
+  assert.match(PV.addSpace(spaces, { name: 'İLHAM' }).error, /zaten var/);       // Türkçe büyük/küçük harf
+  PV.addSpace(spaces, { name: 'Yedinci' });
+  PV.addSpace(spaces, { name: 'Sekizinci' });
+  assert.equal(spaces.length, 8);
+  assert.match(PV.addSpace(spaces, { name: 'Dokuzuncu' }).error, /En fazla 8/);
+  assert.equal(spaces.length, 8);
+});
+
+test('updateSpace: ad değişince bütün kartlar (bitenler ve arşivdekiler dahil) yeni adı alır', () => {
+  const spaces = PV.defaultSpaces();
+  const done = PV.finishCard(card({ id: 'b', space: 'Ders' }), { outcome: 'x', repeat: false }, NOW);
+  const cards = [card({ id: 'a', space: 'Ders' }), done, card({ id: 'c', space: 'Ders', archived: true }), card({ id: 'd', space: 'Proje' })];
+  const r = PV.updateSpace(spaces, cards, 'Ders', { name: 'Okul', color: 'teal', icon: 'briefcase' });
+  assert.deepEqual(r, { ok: true, moved: 3 });
+  assert.deepEqual(cards.map((c) => c.space), ['Okul', 'Okul', 'Okul', 'Proje']);
+  assert.deepEqual(spaces[0], { name: 'Okul', color: 'teal', icon: 'briefcase' });
+  // yalnızca renk ve simge değişirse kart sayısı değişmez
+  assert.equal(PV.updateSpace(spaces, cards, 'Okul', { name: 'Okul', color: 'rose', icon: 'heart' }).moved, 0);
+  assert.equal(spaces[0].color, 'rose');
+});
+
+test('updateSpace: başka alanın adını alamaz; kendi adını (büyük/küçük harf değişse bile) tutabilir', () => {
+  const spaces = PV.defaultSpaces();
+  const cards = [card({ space: 'Ders' })];
+  assert.match(PV.updateSpace(spaces, cards, 'Ders', { name: 'proje' }).error, /zaten var/);
+  assert.equal(spaces[0].name, 'Ders');
+  assert.equal(cards[0].space, 'Ders');
+  assert.equal(PV.updateSpace(spaces, cards, 'Ders', { name: 'DERS' }).ok, true);
+  assert.equal(cards[0].space, 'DERS');
+  assert.match(PV.updateSpace(spaces, cards, 'Yok', { name: 'x' }).error, /bulunamadı/);
+});
+
+test('removeSpace: kartlar seçilen alana taşınır, kart kaybolmaz; son alan silinemez', () => {
+  const spaces = PV.defaultSpaces();
+  const cards = [card({ id: 'a', space: 'Siber' }), card({ id: 'b', space: 'Siber' }), card({ id: 'c', space: 'Ders' })];
+  assert.match(PV.removeSpace(spaces, cards, 'Siber', '').error, /taşınacağı/);   // kart varken hedef şart
+  assert.match(PV.removeSpace(spaces, cards, 'Siber', 'Siber').error, /taşınacağı/);
+  assert.equal(spaces.length, 5);
+  assert.deepEqual(PV.removeSpace(spaces, cards, 'Siber', 'Proje'), { ok: true, moved: 2 });
+  assert.deepEqual(cards.map((c) => c.space), ['Proje', 'Proje', 'Ders']);
+  assert.equal(spaces.some((s) => s.name === 'Siber'), false);
+  assert.equal(PV.removeSpace(spaces, cards, 'İlham').ok, true);                  // boş alan hedefsiz silinir
+  const one = [{ name: 'Tek', color: 'blue', icon: 'star' }];
+  assert.match(PV.removeSpace(one, [], 'Tek').error, /En az bir alan/);
+});
+
+test('moveSpace: sıra değişir, uçlarda durur', () => {
+  const spaces = PV.defaultSpaces();
+  assert.equal(PV.moveSpace(spaces, 'Proje', -1), true);
+  assert.deepEqual(spaces.map((s) => s.name).slice(0, 2), ['Proje', 'Ders']);
+  assert.equal(PV.moveSpace(spaces, 'Proje', -1), false);
+  assert.equal(PV.moveSpace(spaces, 'Siber', 1), false);
+  assert.equal(PV.moveSpace(spaces, 'Yok', 1), false);
+});
+
+test('suggest: alan listesi verilirse öneri kullanıcının alan adına çevrilir', () => {
+  const spaces = PV.defaultSpaces();
+  PV.updateSpace(spaces, [], 'Siber', { name: 'Güvenlik', color: 'purple', icon: 'shield' });
+  assert.equal(PV.suggest({ title: 'CVE-2024 ve SQL injection' }, spaces).space, 'Güvenlik');
+  PV.removeSpace(spaces, [], 'Güvenlik');
+  assert.equal(PV.suggest({ title: 'CVE-2024 ve SQL injection' }, spaces).space, null);
+  assert.equal(PV.suggest({ reason: 'Vize haftası' }, spaces).space, 'Ders');
+});
+
+test('resolveSpace: öneri adı değişmiş alana simgesiyle ulaşır, yoksa öneri yapılmaz', () => {
+  const spaces = PV.defaultSpaces();
+  assert.equal(PV.resolveSpace(spaces, 'Siber'), 'Siber');
+  PV.updateSpace(spaces, [], 'Siber', { name: 'Güvenlik', color: 'purple', icon: 'shield' });
+  assert.equal(PV.resolveSpace(spaces, 'Siber'), 'Güvenlik');                    // aynı simge
+  PV.updateSpace(spaces, [], 'Güvenlik', { name: 'Güvenlik', color: 'purple', icon: 'heart' });
+  assert.equal(PV.resolveSpace(spaces, 'Siber'), null);
+  assert.equal(PV.resolveSpace(spaces, null), null);
+});
+
+test('reconcileSpaces: listede olmayan alan adı yer varsa eklenir, yoksa ilk alana düşer', () => {
+  const spaces = PV.defaultSpaces();
+  const cards = [card({ id: 'a', space: 'ders' }), card({ id: 'b', space: 'Spor' }), card({ id: 'c', space: '' })];
+  const r = PV.reconcileSpaces(spaces, cards);
+  assert.deepEqual(r, { added: 1, moved: 1 });
+  assert.deepEqual(cards.map((c) => c.space), ['Ders', 'Spor', 'Ders']);
+  assert.equal(spaces[5].name, 'Spor');
+  const full = Array.from({ length: 8 }, (_, i) => ({ name: `A${i}`, color: 'blue', icon: 'star' }));
+  const extra = [card({ space: 'Dokuzuncu' })];
+  PV.reconcileSpaces(full, extra);
+  assert.equal(full.length, 8);
+  assert.equal(extra[0].space, 'A0');
+});
+
+test('reconcileSpaces: silinmiş varsayılan alan kendi simgesiyle geri gelir', () => {
+  const spaces = PV.defaultSpaces().filter((s) => s.name !== 'Siber');
+  const cards = [card({ space: 'siber' })];
+  PV.reconcileSpaces(spaces, cards);
+  assert.equal(cards[0].space, 'Siber');
+  assert.deepEqual(spaces[spaces.length - 1], { name: 'Siber', color: 'purple', icon: 'shield' });
+});
+
+test('mergeSpaces: yedekten gelen alanlar yer varsa eklenir, aynı ad tekrarlanmaz', () => {
+  const spaces = PV.defaultSpaces();
+  const added = PV.mergeSpaces(spaces, [{ name: 'ders', color: 'rose', icon: 'star' }, { name: 'Spor', color: 'teal', icon: 'dumbbell' }]);
+  assert.equal(added, 1);
+  assert.equal(spaces.length, 6);
+  assert.equal(spaces[5].name, 'Spor');
+});
+
+test('migrate: alan listesi okunur; eski biçimler varsayılan alanlarla gelir; bilinmeyen alan adı kurtarılır', () => {
+  const plain = PV.migrate([{ id: 'a', title: 't', reason: 'r', space: 'Ders' }], NOW);
+  assert.equal(plain.spaces.length, 5);
+  const custom = PV.migrate({
+    version: 2,
+    spaces: [{ name: 'Okul', color: 'blue', icon: 'book' }, { name: 'Ev', color: 'green', icon: 'home' }],
+    cards: [{ id: 'a', title: 't', reason: 'r', space: 'Okul' }, { id: 'b', title: 't2', reason: 'r', space: 'Eski alan' }],
+  }, NOW);
+  assert.deepEqual(custom.spaces.map((s) => s.name), ['Okul', 'Ev', 'Eski alan']);
+  assert.deepEqual(custom.cards.map((c) => c.space), ['Okul', 'Eski alan']);
+  assert.equal(PV.migrate('bozuk', NOW).spaces.length, 5);
+});
+
+/* ---------- Nerede Kalmıştım? (v2.4) ---------- */
+
+test('normalizeCard: son durum ve sıradaki adım temizlenir, sınırlanır, yoksa boş kalır', () => {
+  const base = { title: 't', reason: 'r' };
+  const plain = PV.normalizeCard(base, NOW);
+  assert.equal(plain.lastState, '');
+  assert.equal(plain.nextStep, '');
+  const c = PV.normalizeCard({ ...base, lastState: '  Giriş   bölümü\nbitti ', nextStep: 'x'.repeat(500) }, NOW);
+  assert.equal(c.lastState, 'Giriş bölümü bitti');
+  assert.equal(c.nextStep.length, PV.MAX_NOTE);
+  assert.equal(PV.normalizeCard({ ...base, lastState: 5, nextStep: null }, NOW).lastState, '');
+});
+
+test('editCard: son durum ve sıradaki adım güncellenir; verilmezse eskisi korunur', () => {
+  const c = card({ id: 'p', lastState: 'eski', nextStep: 'eski adım' });
+  const data = { title: c.title, reason: c.reason, body: '', space: c.space, minutes: 10, energy: '', due: c.due, unlockAt: '', examAt: '', tags: '' };
+  PV.editCard(c, data, NOW);
+  assert.equal(c.lastState, 'eski');
+  assert.equal(c.nextStep, 'eski adım');
+  PV.editCard(c, { ...data, lastState: 'yeni durum', nextStep: '' }, NOW);
+  assert.equal(c.lastState, 'yeni durum');
+  assert.equal(c.nextStep, '');                       // boş yazılırsa temizlenir
+});
+
+test('resumeList: yalnızca notu olan açık kartlar, en son dokunulan başta; kilitli, biten, arşivdeki girmez', () => {
+  const cards = [
+    card({ id: 'a', lastState: 'bir', touchedAt: NOW - 3 * DAY }),
+    card({ id: 'b', nextStep: 'iki', touchedAt: NOW - DAY }),
+    card({ id: 'c' }),                                                                   // notu yok
+    card({ id: 'd', lastState: 'kilitli', unlockAt: PV.today(NOW, 5) }),
+    card({ id: 'e', lastState: 'arşiv', archived: true }),
+    PV.finishCard(card({ id: 'f', lastState: 'bitti' }), { outcome: 'x', repeat: true }, NOW),   // tekrar bekliyor
+    card({ id: 'g', lastState: 'üç', touchedAt: NOW - 2 * DAY }),
+    card({ id: 'h', lastState: 'dört', touchedAt: NOW - 9 * DAY }),
+  ];
+  assert.deepEqual(PV.resumeList(cards, NOW).map((c) => c.id), ['b', 'g', 'a']);
+  assert.deepEqual(PV.resumeList(cards, NOW, 10).map((c) => c.id), ['b', 'g', 'a', 'h']);
+  assert.deepEqual(PV.resumeList([], NOW), []);
+});
+
+test('search: son durum ve sıradaki adım aranır; kilitli kapsülde aranmaz', () => {
+  const cards = [
+    card({ id: 'a', title: 'Proje', lastState: 'giriş sayfası bitti', nextStep: 'form doğrulaması yaz' }),
+    card({ id: 'b', title: 'Gizli', unlockAt: PV.today(NOW, 5), nextStep: 'doğrulaması' }),
+  ];
+  assert.deepEqual(PV.search(cards, 'doğrulaması', NOW).map((c) => c.id), ['a']);
+  assert.deepEqual(PV.search(cards, 'sayfası', NOW).map((c) => c.id), ['a']);
+});
+
+test('discover: skip ile sıradaki aday gelir, sona gelince başa döner; total aday sayısıdır', () => {
+  const pool = ['a', 'b', 'c'].map((id) => card({ id, touchedAt: NOW - 12 * DAY }));
+  const ids = [0, 1, 2].map((n) => PV.discover(pool, NOW, n).card.id);
+  assert.equal(new Set(ids).size, 3);                              // her basışta farklı kart
+  assert.equal(PV.discover(pool, NOW, 3).card.id, ids[0]);         // döngü
+  assert.equal(PV.discover(pool, NOW, 0).total, 3);
+  assert.equal(PV.discover(pool, NOW, -1).card.id, ids[2]);        // bozuk değer bile geçerli karta düşer
+  assert.equal(PV.discover([pool[0]], NOW, 5).total, 1);
+});
+
+/* ---------- Kişisel hafıza raporu (v2.4) ---------- */
+
+const local = (y, m, d, h = 12) => new Date(y, m - 1, d, h).getTime();
+
+function memoryFixture() {
+  const NOWM = local(2026, 1, 19);                               // pazartesi
+  const mk = (id, space, created, done, reviews = [], extra = {}) => card({
+    id, space, createdAt: local(...created), touchedAt: local(...done), doneAt: local(...done), outcome: 'x',
+    repeat: true, reviews: reviews.map(([date, ok]) => ({ at: local(...date), ok })), ...extra,
+  });
+  const cards = [
+    // Ders: 5 tekrarın 2'si hatırlandı; Proje: 4 tekrarın 4'ü
+    mk('d1', 'Ders', [2026, 1, 1], [2026, 1, 5], [[[2026, 1, 6], false], [[2026, 1, 8], true], [[2026, 1, 12], false]]),
+    mk('d2', 'Ders', [2026, 1, 2], [2026, 1, 5], [[[2026, 1, 6], false], [[2026, 1, 8], true]]),
+    mk('p1', 'Proje', [2026, 1, 3], [2026, 1, 5], [[[2026, 1, 6], true], [[2026, 1, 7], true]]),
+    mk('p2', 'Proje', [2026, 1, 5], [2026, 1, 5], [[[2026, 1, 13], true], [[2026, 1, 14], true]], { mastered: true }),
+    card({ id: 'o1', space: 'Ders', touchedAt: NOWM - 20 * DAY, createdAt: NOWM - 30 * DAY }),   // tozlanmış açık kart
+    card({ id: 'o2', space: 'Ders' }), card({ id: 'o3', space: 'Ders' }), card({ id: 'o4', space: 'Proje' }), card({ id: 'o5', space: 'Proje' }),
+  ];
+  return { cards, NOWM };
+}
+
+test('memoryReport: veri azsa "biraz daha kullan" der, ayrıntı hesaplamaz; örnek kartlar sayılmaz', () => {
+  const few = PV.memoryReport([card({ doneAt: NOW, outcome: 'x', reviews: [{ at: NOW, ok: true }] })], NOW);
+  assert.equal(few.enough, false);
+  assert.equal(few.events, 2);
+  assert.equal(few.needed, PV.MEMORY_MIN_EVENTS);
+  assert.deepEqual(few.insights, []);
+  const sample = PV.memoryReport(Array.from({ length: 20 }, (_, i) => card({ id: `s${i}`, sample: true, doneAt: NOW, outcome: 'x' })), NOW);
+  assert.equal(sample.events, 0);
+  assert.equal(PV.memoryReport([], NOW).enough, false);
+});
+
+test('memoryReport: toplamlar, alan başına hatırlama, en zayıf ve en güçlü alan', () => {
+  const { cards, NOWM } = memoryFixture();
+  const r = PV.memoryReport(cards, NOWM);
+  assert.equal(r.enough, true);
+  assert.equal(r.finished, 4);
+  assert.equal(r.reviews, 9);
+  assert.equal(r.remembered, 6);
+  assert.equal(r.rate, 67);
+  assert.equal(r.mastered, 1);
+  const ders = r.bySpace.find((s) => s.space === 'Ders');
+  assert.deepEqual([ders.finished, ders.reviews, ders.remembered, ders.rate], [2, 5, 2, 40]);
+  assert.equal(r.bySpace.find((s) => s.space === 'Proje').rate, 100);
+  assert.equal(r.weakest.space, 'Ders');
+  assert.equal(r.strongest.space, 'Proje');
+});
+
+test('memoryReport: alanda 3 tekrardan azı varsa oran verilmez, zayıf alan sayılmaz', () => {
+  const { cards, NOWM } = memoryFixture();
+  const extra = ['x1', 'x2', 'x3'].map((id) => card({ id, space: 'Proje', doneAt: local(2026, 1, 9), outcome: 'x', createdAt: local(2026, 1, 8) }));
+  const r = PV.memoryReport([...cards.filter((c) => c.id !== 'd1'), ...extra], NOWM);   // Ders'te yalnız d2: 2 tekrar
+  assert.equal(r.bySpace.find((s) => s.space === 'Ders').rate, null);
+  assert.equal(r.weakest, null);                                                       // oranı olan tek alan Proje (%100)
+  assert.equal(r.strongest, null);
+});
+
+test('memoryReport: en çok çalışılan gün, ortanca bitirme süresi, tozlanma payı', () => {
+  const { cards, NOWM } = memoryFixture();
+  const r = PV.memoryReport(cards, NOWM);
+  assert.deepEqual(r.bestDay, { name: 'Pazartesi', count: 5 });   // 5 Ocak pazartesi: 4 kart bitti
+  assert.equal(r.medianDays, 3);                                   // 4, 3, 2, 0 gün -> ortanca (3+2)/2 yuvarlanır
+  assert.equal(r.dustyShare, 20);                                  // 5 açık kartın 1'i tozlu
+});
+
+test('memoryReport: son 4 hafta en eskisi başta; metin cümleleri ve Markdown kopyası', () => {
+  const { cards, NOWM } = memoryFixture();
+  const r = PV.memoryReport(cards, NOWM);
+  assert.deepEqual(r.weeks.map((w) => w.label), ['3 hafta önce', '2 hafta önce', 'Geçen hafta', 'Bu hafta']);
+  assert.equal(r.weeks.reduce((n, w) => n + w.finished, 0), 4);
+  assert.ok(r.insights.some((l) => l.startsWith('En çok unuttuğun alan: Ders')));
+  assert.ok(r.insights.some((l) => l.includes('Pazartesi')));
+  const md = PV.memoryReportMarkdown(r, NOWM);
+  assert.match(md, /^# Saklıca hafıza raporu/);
+  assert.match(md, /\| Ders \| 2 \| 5 \| %40 \|/);
+  assert.match(md, /## Son 4 hafta/);
+  assert.equal(md.includes('d1'), false);                          // kart kimliği ya da başlığı sızmaz
+  const low = PV.memoryReportMarkdown(PV.memoryReport([], NOW), NOW);
+  assert.match(low, /0 \/ 10 işlem/);
+});
+
+/* ---------- Bağlantılar, biten kart düzenleme, harita (v2.5) ---------- */
+
+test('normalizeCard: bağlantılar temizlenir (biçim, tekrar, kendine bağlantı, üst sınır)', () => {
+  const base = { id: 'a', title: 't', reason: 'r' };
+  assert.deepEqual(PV.normalizeCard(base, NOW).links, []);
+  const c = PV.normalizeCard({ ...base, links: ['b', 'b', 'a', '../x', 5, null, 'c-1'] }, NOW);
+  assert.deepEqual(c.links, ['b', 'c-1']);
+  const many = PV.normalizeCard({ ...base, links: Array.from({ length: 20 }, (_, i) => `k${i}`) }, NOW);
+  assert.equal(many.links.length, PV.MAX_LINKS);
+  assert.deepEqual(PV.normalizeCard({ ...base, links: 'b' }, NOW).links, []);
+});
+
+test('migrate: var olmayan karta giden bağlantılar atılır', () => {
+  const r = PV.migrate({ version: 2, cards: [
+    { id: 'a', title: 't', reason: 'r', links: ['b', 'yok'] },
+    { id: 'b', title: 't2', reason: 'r' },
+  ] }, NOW);
+  assert.deepEqual(r.cards[0].links, ['b']);
+});
+
+test('pruneLinks ve unlinkCards: silinen kartın bağlantıları temizlenir', () => {
+  const cards = [card({ id: 'a', links: ['b', 'c'] }), card({ id: 'b', links: ['c'] }), card({ id: 'c' })];
+  assert.equal(PV.unlinkCards(cards, ['c']), 2);
+  assert.deepEqual(cards.map((c) => c.links), [['b'], [], []]);
+  const dangling = [card({ id: 'a', links: ['b', 'x'] }), card({ id: 'b' })];
+  assert.equal(PV.pruneLinks(dangling), 1);
+  assert.deepEqual(dangling[0].links, ['b']);
+});
+
+test('relatedCards: bağlantı iki yönlüdür, tekrar ve silinmiş kart yoktur', () => {
+  const cards = [card({ id: 'a', links: ['b', 'ghost'] }), card({ id: 'b' }), card({ id: 'c', links: ['a', 'b'] })];
+  assert.deepEqual(PV.relatedCards(cards[0], cards).map((c) => c.id), ['b', 'c']);       // a->b ve c->a
+  assert.deepEqual(PV.relatedCards(cards[1], cards).map((c) => c.id), ['a', 'c']);       // b'yi a ve c bağlıyor
+  assert.deepEqual(PV.relatedCards(card({ id: 'z' }), cards), []);
+});
+
+test('linkCandidates: kendisi, seçilenler ve kilitli kapsül çıkmaz; ada ve etikete göre aranır', () => {
+  const cards = [
+    card({ id: 'a', title: 'Türev kuralları', touchedAt: NOW - DAY }),
+    card({ id: 'b', title: 'İntegral', tags: ['analiz'], touchedAt: NOW }),
+    card({ id: 'c', title: 'Gizli', unlockAt: PV.today(NOW, 5) }),
+    card({ id: 'd', title: 'Analiz notu', touchedAt: NOW - 2 * DAY }),
+  ];
+  assert.deepEqual(PV.linkCandidates(cards, { selfId: 'a', now: NOW }).map((c) => c.id), ['b', 'd']);
+  assert.deepEqual(PV.linkCandidates(cards, { selfId: 'a', chosen: ['b'], now: NOW }).map((c) => c.id), ['d']);
+  assert.deepEqual(PV.linkCandidates(cards, { query: 'ANALİZ', now: NOW }).map((c) => c.id), ['b', 'd']);
+  assert.deepEqual(PV.linkCandidates(cards, { query: 'gizli', now: NOW }), []);
+});
+
+test('editCard: bağlantılar kaydedilir; verilmezse korunur', () => {
+  const c = card({ id: 'a', links: ['b'] });
+  const data = { title: c.title, reason: c.reason, body: '', space: c.space, minutes: 10, energy: '', due: c.due, unlockAt: '', examAt: '', tags: '' };
+  PV.editCard(c, data, NOW);
+  assert.deepEqual(c.links, ['b']);
+  PV.editCard(c, { ...data, links: ['x', 'y'] }, NOW);
+  assert.deepEqual(c.links, ['x', 'y']);
+  PV.editCard(c, { ...data, links: [] }, NOW);
+  assert.deepEqual(c.links, []);
+});
+
+test('editFinished: biten kart düzenlenir, bitirme zamanı ve tekrar geçmişi korunur', () => {
+  const c = PV.finishCard(card({ id: 'f', title: 'Eski başlık' }), { outcome: 'Eski çıktı', repeat: true }, NOW);
+  PV.reviewCard(c, true, NOW + DAY);
+  const before = { doneAt: c.doneAt, step: c.step, due: c.due, reviews: JSON.stringify(c.reviews), touchedAt: c.touchedAt, repeat: c.repeat };
+  assert.equal(PV.canEditFinished(c), true);
+  assert.equal(PV.canEditFinished(card()), false);
+  const r = PV.editFinished(c, { title: ' Yeni başlık ', reason: 'Yeni sebep', outcome: 'Yeni çıktı', space: 'Proje', tags: '#a, b', links: ['x'] }, NOW + 2 * DAY);
+  assert.deepEqual(r, { ok: true });
+  assert.deepEqual([c.title, c.reason, c.outcome, c.space, c.tags, c.links], ['Yeni başlık', 'Yeni sebep', 'Yeni çıktı', 'Proje', ['a', 'b'], ['x']]);
+  assert.deepEqual({ doneAt: c.doneAt, step: c.step, due: c.due, reviews: JSON.stringify(c.reviews), touchedAt: c.touchedAt, repeat: c.repeat }, before);
+});
+
+test('editFinished: boş alanlar reddedilir ve kart değişmez; örnek kart kullanıcının olur', () => {
+  const c = PV.finishCard(card({ id: 'f', sample: true }), { outcome: 'çıktı' }, NOW);
+  assert.match(PV.editFinished(c, { title: ' ', reason: 'r', outcome: 'o' }).error, /Başlık/);
+  assert.match(PV.editFinished(c, { title: 't', reason: 'r', outcome: ' ' }).error, /Ne çıktı/);
+  assert.equal(c.outcome, 'çıktı');
+  assert.equal(c.sample, true);
+  assert.equal(PV.editFinished(c, { title: 'yeni', reason: 'r', outcome: 'o' }).ok, true);
+  assert.equal(c.sample, false);
+});
+
+test('renameCard: yalnızca başlık değişir (kilitli kapsül dahil); boş başlık reddedilir', () => {
+  const c = card({ id: 'k', title: 'Yanlış', body: 'GİZLİ', unlockAt: PV.today(NOW, 5) });
+  assert.equal(PV.renameCard(c, '   '), false);
+  assert.equal(c.title, 'Yanlış');
+  assert.equal(PV.renameCard(c, ' Doğru başlık '), true);
+  assert.equal(c.title, 'Doğru başlık');
+  assert.equal(c.body, 'GİZLİ');
+  assert.equal(c.unlockAt, PV.today(NOW, 5));
+});
+
+test('buildGraph: yalnızca bağlantısı olan kartlar düğüm olur; kenarlar tekrarsız; gruplar büyükten küçüğe', () => {
+  const cards = [
+    card({ id: 'a', links: ['b'] }), card({ id: 'b', links: ['a', 'c'] }), card({ id: 'c' }),
+    card({ id: 'x', links: ['y'] }), card({ id: 'y' }), card({ id: 'solo' }),
+  ];
+  const g = PV.buildGraph(cards);
+  assert.deepEqual(g.nodes.map((n) => n.id), ['a', 'b', 'c', 'x', 'y']);
+  assert.equal(g.edges.length, 3);                                  // a-b (iki yönlü bağlantı tek kenar), b-c, x-y
+  assert.deepEqual(g.groups.map((grp) => grp.map((n) => n.id).sort()), [['a', 'b', 'c'], ['x', 'y']]);
+  assert.equal(g.nodes.find((n) => n.id === 'b').degree, 2);
+  assert.equal(g.truncated, false);
+  assert.deepEqual(PV.buildGraph([card({ id: 'a' })]).nodes, []);
+});
+
+test('buildGraph: çok büyük ağda en çok bağlantılı kartlar kalır', () => {
+  const hub = card({ id: 'hub', links: Array.from({ length: 8 }, (_, i) => `n${i}`) });
+  const leaves = Array.from({ length: 200 }, (_, i) => card({ id: `n${i}`, links: i < 8 ? [] : [`n${i - 1}`] }));
+  const g = PV.buildGraph([hub, ...leaves]);
+  assert.equal(g.nodes.length, 120);
+  assert.equal(g.truncated, true);
+  assert.ok(g.nodes.some((n) => n.id === 'hub'));
+});
+
+test('layoutGraph: aynı veri aynı yerleşim; hepsi çerçevenin içinde; sayı bozulmaz', () => {
+  const cards = [card({ id: 'a', links: ['b', 'c'] }), card({ id: 'b' }), card({ id: 'c' }), card({ id: 'x', links: ['y'] }), card({ id: 'y' })];
+  const g = PV.buildGraph(cards);
+  const one = PV.layoutGraph(g.nodes, g.edges, 600);
+  const two = PV.layoutGraph(g.nodes, g.edges, 600);
+  assert.deepEqual(one, two);
+  assert.equal(one.length, 5);
+  for (const n of one) {
+    assert.ok(Number.isFinite(n.x) && Number.isFinite(n.y));
+    assert.ok(n.x >= 0 && n.x <= 600 && n.y >= 0 && n.y <= 600);
+  }
+  const dist = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
+  const at = (id) => one.find((n) => n.id === id);
+  assert.ok(dist(at('a'), at('b')) < dist(at('a'), at('x')));      // bağlı kartlar, ayrı gruptan daha yakın
+  assert.deepEqual(PV.layoutGraph([], [], 600), []);
+});
+
+test('layoutGraph: çok sayıda ayrı grup ızgaraya dizilir, hiçbir düğüm üst üste binmez', () => {
+  const cards = [];
+  for (let i = 0; i < 6; i += 1) { cards.push(card({ id: `a${i}`, links: [`b${i}`] }), card({ id: `b${i}` })); }
+  const g = PV.buildGraph(cards);
+  const placed = PV.layoutGraph(g.nodes, g.edges, 600);
+  assert.equal(placed.length, 12);
+  const seen = new Set();
+  for (const n of placed) {
+    assert.ok(n.x >= 0 && n.x <= 600 && n.y >= 0 && n.y <= 600);
+    seen.add(`${n.x},${n.y}`);
+  }
+  assert.equal(seen.size, 12);
+  const one = PV.layoutGraph([{ id: 'p' }, { id: 'q' }], [{ from: 'p', to: 'q' }], 600);
+  assert.ok(Math.hypot(one[0].x - one[1].x, one[0].y - one[1].y) < 400);   // iki kartlık grup aşırı uzamaz
 });

@@ -1,5 +1,46 @@
 # Değişiklik günlüğü
 
+## 2.7.2
+Bir kullanıcının geri bildirimine göre:
+- **Geniş ekranda menü üste alındı:** yatay sekmeler ve "Yeni kart" düğmesi; içerik tüm genişliği kullanır. Telefonda alt menü kaldı.
+- **Bildirim durumu açıklandı:** Saklıca bildirim göndermez; "Daha fazla" ekranındaki bölüm "Telefonda hatırlatma" adını aldı ve takvim dosyasını anlatıyor.
+- Birim testleri 88, tarayıcı testleri 88.
+
+## 2.7.1
+Gerçek kullanıcıların geri bildirimlerine göre:
+- **Yeni kart formu iki alanla açılır:** Başlık ve Neden. Link/not, alan, süre, dönüş tarihi, ruh hali, etiket ve diğerleri "+ Daha fazla seçenek" içinde. Boş bırakılan alanlar varsayılanla dolar.
+- **Kart yokken ana sayfa** boş kutular yerine "Saklıca nasıl çalışır?" adımlarını ve "İlk kartını ekle" düğmesini gösterir.
+- **Kartlar ekranında sıralama:** Önerilen, Dönüş tarihi ya da En yeni. Ana sayfa değişmedi.
+- Birim testleri 88, tarayıcı testleri 88.
+
+## 2.7.0
+- **Yeni tasarım:** sıcak krem zemin, beyaz kartlar, ince kenarlıklar, espresso kahve düğmeler. Her zaman açık tema. Logo ve ikonlar kahveye boyandı.
+- **Sade ana sayfa:** "Bugün" başlığı, üç küçük sayaç, 7 günlük şerit, günün kartı ve bekleyenler. Alan kutuları ana sayfadan kalktı; alanlar "Daha fazla → Alanlarım"da.
+- **Yeni kart formu kısaldı:** Başlık, Neden, Link/not, Alan, Süre, Dönüş tarihi, Ruh hali, Etiketler. Gerisi "+ Daha fazla detay" içinde.
+- **Kartlar:** yuvarlak arama çubuğu, alan çipleri, "Yarım kalanlar" burada. Tozlu Raf ve Arşiv açılır-kapanır çekmece oldu.
+- **"Ne çıktı?" → "Tamamlananlar"**, "Tozunu al" → "İncele". Duygusal ve süslü metinler sadeleştirildi.
+- **Bilgi haritası** artık "Daha fazla" ekranından açılır; telefonda yana taşmaz, ekrana göre ölçeklenir.
+- Depolama biçimi ve `logic.js` değişmedi; kartlar ve yedekler aynen çalışır.
+- Birim testleri 88, tarayıcı testleri 86.
+
+## 2.6.0
+- **Geri bildirim formu üç soruya ayrıldı:** "Neyi sevdin?", "Neyi değiştirirdin?", "Nerede takıldın?". İstediğine cevap vermek yeterli; cevaplar tek mesajda birleşip gönderilir. Gönderilemezse yazdıkların silinmez.
+- **"Saklıca nedir?"** bölümü ("Daha fazla" ekranı): uygulamanın ne için yapıldığı iki üç cümleyle.
+- **Yeni görünüm:** pudra pembesi zemin, gül rengi düğmeler, alanlar için pastel kutular. Logo ve uygulama ikonları gül tonlarına boyandı.
+- Bir iki kalıp metin sadeleştirildi. README kısaltıldı.
+- Depolama biçimi değişmedi.
+- Birim testleri 88, tarayıcı testleri 85.
+
+## 2.5.0
+- **Kart bağlantıları:** kartlara en fazla 8 kart bağlanır; bağlantı iki yönlüdür ve kartta "Bağlı kartlar" olarak görünür. Silinen kartın bağlantıları temizlenir; yedek bağlantıları taşır.
+- **Zincirleme kart:** kartı bitirirken "Bu bir soru doğurdu" ile bağlı yeni kart açılır.
+- **Bilgi haritası:** bağlı kartlar ağ olarak, alan rengiyle; dokununca ayrıntı ve komşular. Bağlı gruplar listesi eşlik eder.
+- **Biten ve tekrar bekleyen kartlar düzenlenir;** bitirme zamanı ve tekrar geçmişi korunur.
+- **Kilitli kapsülün başlığı** düzeltilebilir (içerik gizli kalır).
+- Küçük düzeltmeler: dosya seçici Türkçe ("Dosya seç / Dosya seçilmedi"), kart satırındaki ayrıntılar parça parça sarılır.
+- Depolama biçimi değişmedi; eski kartlar ve yedekler bağlantısız açılır.
+- Birim testleri 88, tarayıcı testleri 83.
+
 ## 2.4.0
 - **Nerede kalmıştım?:** kartta "Son durum" ve "Sıradaki adım". Ana sayfada "Kaldığın yerden devam et" listesi, kartta not bloğu, aramada bulunur. Kilitli kapsülün notu gizli kalır.
 - **Başka birini göster:** günün keşif kartında sıradaki aday.
