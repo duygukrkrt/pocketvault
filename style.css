@@ -670,3 +670,7 @@ button.link-chip:hover { border-color: var(--accent); color: var(--accent); }
 .how-steps li { counter-increment: step; display: flex; gap: 10px; margin-bottom: 8px; color: var(--muted); }
 .how-steps li::before { content: counter(step); flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--sand); color: var(--accent); font: 600 .75rem/22px var(--sans); text-align: center; }
 #home-empty { padding: 8px 4px 20px; }
+
+/* Başlıkların son satırı tek kelimeye düşmesin, paragraflarda tek kelimelik son satır kalmasın */
+h1, h2, h3, .discover-title, .card h2 { text-wrap: balance; }
+p, li, .help, .empty { text-wrap: pretty; }
