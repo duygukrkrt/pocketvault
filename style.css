@@ -288,7 +288,7 @@ details.shelf > .help { margin-top: 0; }
 
 .week, #week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin: 14px 0; }
 .week li, #week li {
-  display: grid; justify-items: center; gap: 1px; padding: 8px 0; font-size: .7rem; color: var(--muted);
+  display: grid; justify-items: center; gap: 1px; padding: 8px 0; font-size: .75rem; color: var(--muted);
   background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
 }
 .week strong, #week strong { font: 600 1rem var(--sans); color: var(--ink); font-variant-numeric: lining-nums; }
@@ -325,14 +325,15 @@ details.shelf > .help { margin-top: 0; }
   --tone: var(--muted);
   --fade: 0;
   position: relative; overflow-wrap: anywhere;
-  padding: 16px 16px 14px 20px;
+  padding: 16px 16px 14px;
   background: color-mix(in srgb, var(--dust) calc(var(--fade) * 70%), var(--surface));
   border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow);
   filter: grayscale(calc(var(--fade) * .9));
   opacity: calc(1 - var(--fade) * .3);
 }
-.card::before {
-  content: ""; position: absolute; left: 0; top: 16px; bottom: 16px; width: 3px; border-radius: 0 3px 3px 0; background: var(--tone);
+/* Alanın rengi yan şerit yerine, meta satırının başındaki küçük noktada görünür */
+.card .meta .part:first-child::before {
+  content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--tone);
 }
 .card h2 { font-size: 1.05rem; letter-spacing: -.005em; }
 .card > p { margin-top: 6px; }
@@ -342,14 +343,13 @@ details.shelf > .help { margin-top: 0; }
 .link { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .link a { font-size: .9rem; word-break: break-all; }
 .chip {
-  display: inline-block; padding: 1px 9px; font-size: .72rem; font-weight: 600; border-radius: 999px;
+  display: inline-block; padding: 1px 9px; font-size: .75rem; font-weight: 600; border-radius: 999px;
   background: var(--sand); color: var(--accent);
 }
 
 .card.archived { opacity: .75; filter: grayscale(.8); }
 
 .card.review { background: color-mix(in srgb, var(--sand) 55%, var(--surface)); }
-.card.review::before { background: var(--accent); }
 .card.review .kicker { color: var(--accent); }
 .recall { margin-top: 10px; padding: 12px 14px; border: 1px dashed var(--accent); border-radius: 12px; }
 .recall .prompt { font-weight: 600; font-size: .9rem; }
@@ -358,7 +358,6 @@ details.shelf > .help { margin-top: 0; }
 .card.done { box-shadow: none; }
 
 .capsule { border-style: dashed; background: transparent; box-shadow: none; }
-.capsule::before { background: repeating-linear-gradient(var(--tone) 0 6px, transparent 6px 10px); }
 .lock { display: flex; align-items: center; gap: 8px; font-size: .85rem; font-weight: 600; color: var(--muted); }
 .lock::before {
   content: ""; width: 16px; height: 16px; flex: none; background: currentColor;
@@ -397,7 +396,7 @@ button.small { min-height: 32px; padding: 4px 12px; font-size: .8rem; }
 .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
 .stats li { display: grid; justify-items: center; gap: 2px; padding: 12px 4px; background: var(--accent-soft); border-radius: 12px; text-align: center; }
 .stats strong { font: 600 1.45rem var(--sans); font-variant-numeric: lining-nums; }
-.stats span { font-size: .72rem; color: var(--muted); }
+.stats span { font-size: .75rem; color: var(--muted); }
 .report .meta { font-size: .85rem; }
 
 /* ---------- Toplu işlem ---------- */
@@ -423,7 +422,7 @@ body.has-bulk .toast { bottom: calc(210px + env(safe-area-inset-bottom)); }
 
 /* ---------- Dialog, toast ---------- */
 dialog { width: min(440px, calc(100% - 32px)); margin: auto; color: var(--ink); }
-dialog::backdrop { background: rgb(31 27 24 / .45); backdrop-filter: blur(3px); }
+dialog::backdrop { background: rgb(31 27 24 / .45); }
 dialog h2 { margin-bottom: 8px; font-size: 1.3rem; }
 dialog form > p { color: var(--muted); margin-bottom: 12px; overflow-wrap: anywhere; }
 .check { display: flex; align-items: center; gap: 10px; margin: 12px 0 4px; font-weight: 500; }
@@ -439,13 +438,13 @@ dialog .actions { justify-content: flex-end; }
 /* ---------- Menü: mobilde alt çubuk ---------- */
 nav {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
-  display: grid; grid-template-columns: 1fr 1fr auto 1fr 1fr; align-items: center; gap: 2px;
+  display: grid; grid-template-columns: 1fr 1fr auto 1.3fr 1fr; align-items: center; gap: 2px;
   padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
   background: var(--surface); border-top: 1px solid var(--line);
 }
 nav button {
   display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 52px; padding: 4px 2px;
-  border: 0; border-radius: 12px; background: transparent; color: var(--muted); font-size: .7rem; font-weight: 600; white-space: nowrap;
+  border: 0; border-radius: 12px; background: transparent; color: var(--muted); font-size: .75rem; font-weight: 600; white-space: nowrap;
 }
 nav button svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 nav button[aria-pressed="true"] { color: var(--accent); }
@@ -578,7 +577,7 @@ dialog .actions > .danger:first-child:not(:last-child) { margin-right: auto; }
 
 /* ---------- Nerede kalmıştım? ---------- */
 .progress {
-  margin: 10px 0; padding: 10px 12px; border-left: 3px solid var(--tone, var(--accent)); border-radius: 0 10px 10px 0;
+  margin: 10px 0; padding: 10px 12px; border-radius: 10px;
   background: var(--mist); font-size: .9rem; overflow-wrap: anywhere;
 }
 .progress p + p { margin-top: 4px; }
@@ -644,7 +643,7 @@ button.link-chip:hover { border-color: var(--accent); color: var(--accent); }
 .map-panel .section-head { margin: 0 0 8px; padding: 0; border: 0; }
 .map-wrap {
   overflow: hidden; margin: 12px 0; border: 1px solid var(--line); border-radius: 16px;
-  background: var(--surface) radial-gradient(#d8d2c8 1px, transparent 1px) 0 0 / 16px 16px;
+  background: var(--surface);
 }
 #map-svg { display: block; width: 100%; max-width: 100%; height: auto; }
 #map-svg .edge { stroke: #c9c6c0; stroke-width: 1.5; stroke-linecap: round; }

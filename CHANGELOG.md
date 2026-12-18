@@ -1,5 +1,14 @@
 # Değişiklik günlüğü
 
+## 2.7.3
+Slop denetiminden sonra:
+- Kartlardaki renkli yan şeritler kalktı, alan rengi meta satırındaki noktada.
+- Harita arkasındaki noktalı ızgara ve pencere arkası bulanıklık kaldırıldı.
+- 12 pikselden küçük yazılar büyütüldü.
+- README'nin ilk satırı tek cümlelik tanım oldu, "Unuttum" bildirimi sadeleşti.
+- Paylaşım önizlemesi (`og.png`) ve 404 sayfası eklendi.
+- `docs/` altına slop denetimi, slop örnekleri, geri bildirimler ve "nasıl çalışıyor" notları eklendi.
+
 ## 2.7.2
 Bir kullanıcının geri bildirimine göre:
 - **Geniş ekranda menü üste alındı:** yatay sekmeler ve "Yeni kart" düğmesi; içerik tüm genişliği kullanır. Telefonda alt menü kaldı.

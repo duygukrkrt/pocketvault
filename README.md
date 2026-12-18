@@ -1,14 +1,24 @@
 # Saklıca
 
+**Kaydedip unuttuğu link ve notları geri bulmak isteyen öğrenciler için, her kartta "neden sakladım" diye sordurup zamanı gelince kartı önüne getiren kart kutusu.**
+
 *Aklında kalanlar, burada.*
 
-Bir şeyi kaydedip sonra unutuyor musun? Ben de. Saklıca, kaydettiklerini unutturmayan küçük bir kart kutusu. Her kartta **neden sakladığını** yazarsın, zamanı gelince sana yeniden hatırlatır.
+Kartı kaydederken nedenini yazarsın, bir dönüş tarihi seçersin. O gün kart ana sayfada seni bekler.
 
 **Dene:** https://duygukrkrt.github.io/pocketvault/
 
 <p>
   <img src="docs/ekran.png" alt="Saklıca ana ekranı" width="320">
 </p>
+
+## Önce ve sonra
+
+Kullanıcı geri bildirimine göre tasarımı ve metinleri yeniledim. Soldaki ilk sürüm, sağdaki şimdiki hali.
+
+| Önce | Sonra |
+|------|-------|
+| <img src="docs/img/once-ana.png" alt="Eski ana sayfa" width="260"> | <img src="docs/img/sonra-ana.png" alt="Yeni ana sayfa" width="260"> |
 
 ## Neler yapar?
 
@@ -47,6 +57,12 @@ npm run e2e   # tarayıcı testleri (Playwright)
 `logic.js` saf mantığı, `app.js` arayüzü taşır. Testler üç farklı saat diliminde çalışır.
 
 > Uygulama eskiden PocketVault adıyla geliştirildi. Eski kullanıcıların kartları kaybolmasın diye depolama anahtarları (`pocketvault.*`) bilerek değiştirilmedi.
+
+## Notlar
+
+- [Gelen geri bildirimler ve kararlarım](docs/feedback.md)
+- [Slop denetimi](docs/slop-denetimi.md) ve [slop örnekleri](docs/slop-ornekleri.md)
+- [Nasıl çalışıyor?](docs/nasil-calisiyor.md)
 
 ## Sırada ne var?
 

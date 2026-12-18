@@ -420,7 +420,7 @@
         recall.replaceChildren(el('blockquote', card.outcome, 'quote'), el('p', 'Hatırladın mı?', 'prompt'));
         actions.replaceChildren(
           button('Hatırladım', () => { PV.reviewCard(card, true); update(); toast(card.mastered ? 'Bu kartta ustalaştın.' : `Sıradaki tekrar: ${fmtDate(card.due)}`); }, 'primary'),
-          button('Unuttum', () => { PV.reviewCard(card, false); update(); toast('Sorun değil, yarın yeniden başlıyoruz.'); }),
+          button('Unuttum', () => { PV.reviewCard(card, false); update(); toast('Yarın yeniden sorulacak.'); }),
         );
       }, 'primary');
       actions.append(reveal);
