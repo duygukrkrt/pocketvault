@@ -689,7 +689,7 @@
       $('#card-list').replaceChildren(...sortedList(g.list).map((c) => nodeFor(c, now)));
       const hasAnything = cards.length > 0;
       $('#empty').textContent = g.list.length ? ''
-        : !hasAnything ? 'Henüz kart yok. + ile ekle.'
+        : !hasAnything ? 'Henüz kart yok.'
         : g.dusty.length && !activeSpace && !limit && !energy ? 'Sıradaki kart yok. Tozlu Raf’a bak.'
         : 'Bu filtreye uyan kart yok.';
     }
