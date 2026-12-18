@@ -1,5 +1,10 @@
 # Değişiklik günlüğü
 
+## 2.7.4
+- Başlıklar dengeli kırılıyor, paragraf sonunda tek kelime kalmıyor.
+- Tozlu Raf, Arşiv ve harita ayrıntısı iç içe kutu olmaktan çıktı.
+- Kart yokken tekrar eden metin ve boş "Bekleyenler" başlığı kaldırıldı.
+
 ## 2.7.3
 Slop denetiminden sonra:
 - Kartlardaki renkli yan şeritler kalktı, alan rengi meta satırındaki noktada.
