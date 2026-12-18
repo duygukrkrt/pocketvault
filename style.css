@@ -167,9 +167,10 @@ button.ghost:hover { color: var(--warn); }
 .shelf { margin-top: 28px; }
 .shelf > .section-title { margin-top: 0; }
 /* Tozlu Raf, Arşiv: açılır-kapanır çekmece */
-details.shelf { border: 1px solid var(--line); border-radius: 16px; background: var(--mist); }
+/* İç içe kart olmasın: çekmece kutu değil, yalnızca üstte ince çizgi. Kartlar çekmecenin içinde tek başına durur. */
+details.shelf { border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; }
 details.shelf > summary {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0;
   cursor: pointer; list-style: none; font: 600 .9rem/1.2 var(--sans); color: var(--muted);
 }
 details.shelf > summary::-webkit-details-marker { display: none; }
@@ -178,8 +179,7 @@ details.shelf > summary::after {
 }
 details.shelf[open] > summary::after { transform: rotate(-135deg); margin-top: 4px; }
 details.shelf > summary span { font: 400 .85rem var(--sans); color: var(--muted); margin-right: auto; margin-left: 6px; }
-details.shelf > :not(summary) { margin-inline: 16px; }
-details.shelf > ul { margin-bottom: 16px; }
+details.shelf > ul { margin-bottom: 8px; }
 details.shelf > .help { margin-top: 0; }
 .list-head {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
@@ -656,7 +656,7 @@ button.link-chip:hover { border-color: var(--accent); color: var(--accent); }
 #map-svg .node.selected circle { stroke: var(--accent); stroke-width: 3; }
 #map-svg .node.selected text { font-weight: 600; }
 #map-svg .node:focus-visible circle { stroke: var(--accent); stroke-width: 3; stroke-dasharray: 4 3; }
-.map-detail { margin: 12px 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.map-detail { margin: 12px 0; padding: 14px 0 0; border-top: 1px solid var(--line); }
 .map-detail h3 { font-size: 1.1rem; margin: 0 0 2px; overflow-wrap: anywhere; }
 .map-detail .related-list { margin: 10px 0 0; }
 .map-groups { display: grid; gap: 12px; margin-top: 8px; }
