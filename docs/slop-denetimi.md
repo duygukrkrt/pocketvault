@@ -4,15 +4,18 @@
 
 ## Düzelttiklerim
 
-Her düzeltme ayrı commit.
+Madde 6, 7 ve 8 ayrı commit olarak yüklendi. İlk beş düzeltme tek yüklemeyle, `docs: slop denetimi, geri bildirim ve karşılaştırma notları, sürüm 2.7.3` commit'inde gitti.
 
 | # | Kalıp | Sorun | Çözüm | Commit |
 |---|-------|-------|-------|--------|
-| 1 | Yan sekmeli vurgu kenarlığı | Her kartın solunda alan rengini gösteren kalın şerit vardı. "Son durum" kutusunda da vardı. | Şeritleri kaldırdım. Alan rengi artık meta satırının başındaki küçük noktada. | `fix(tasarım): kartlardaki renkli yan şeritler kaldırıldı…` |
-| 2 | Dekoratif ızgara arka planı | Bilgi haritasının arkasında süs olarak noktalı ızgara vardı. Pencerelerin arkası da bulanıktı. | Izgarayı ve bulanıklığı kaldırdım. Harita düz beyaz zeminde. | `fix(tasarım): harita arkasındaki dekoratif nokta ızgarası…` |
-| 3 | Çok küçük arayüz metni | Alt menü, hafta şeridi, rozetler ve istatistikler 11 piksel civarındaydı. | En küçük yazı 12 piksel oldu. Alt menüde sığması için sütun genişliklerini ayarladım, 360 piksel genişlikte denedim. | `fix(erişilebilirlik): 12 pikselden küçük yazılar büyütüldü…` |
-| 4 | Kesik dramatik cümle | README "Ben de." diye başlıyordu. | İlk satır tek cümlelik tanım oldu. | `docs: README'nin ilk satırı tek cümlelik tanıma çevrildi…` |
-| 5 | Süslü metin | "Unuttum" deyince "Sorun değil, yarın yeniden başlıyoruz." çıkıyordu. | "Yarın yeniden sorulacak." | `fix(metin): 'Unuttum' sonrası bildirim sade yazıldı` |
+| 1 | Yan sekmeli vurgu kenarlığı | Her kartın solunda alan rengini gösteren kalın şerit vardı. "Son durum" kutusunda da vardı. | Şeritleri kaldırdım. Alan rengi artık meta satırının başındaki küçük noktada. | 2.7.3 yüklemesi |
+| 2 | Dekoratif ızgara arka planı | Bilgi haritasının arkasında süs olarak noktalı ızgara vardı. Pencerelerin arkası da bulanıktı. | Izgarayı ve bulanıklığı kaldırdım. Harita düz beyaz zeminde. | 2.7.3 yüklemesi |
+| 3 | Çok küçük arayüz metni | Alt menü, hafta şeridi, rozetler ve istatistikler 11 piksel civarındaydı. | En küçük yazı 12 piksel oldu. Alt menüde sığması için sütun genişliklerini ayarladım, 360 piksel genişlikte denedim. | 2.7.3 yüklemesi |
+| 4 | Kesik dramatik cümle | README "Ben de." diye başlıyordu. | İlk satır tek cümlelik tanım oldu. | 2.7.3 yüklemesi |
+| 5 | Süslü metin | "Unuttum" deyince "Sorun değil, yarın yeniden başlıyoruz." çıkıyordu. | "Yarın yeniden sorulacak." | 2.7.3 yüklemesi |
+| 6 | Straggler ve dengesiz başlık | Paragrafların son satırında tek kelime kalabiliyordu, başlıklar dengesiz kırılıyordu. | Başlıklara `text-wrap: balance`, paragraflara `text-wrap: pretty` ekledim. | `fix(tipografi): başlıklar dengeli kırılıyor…` |
+| 7 | İç içe kartlar | Tozlu Raf ve Arşiv çekmecesi kutuydu, içindeki kartlar da kutu olduğu için kutu içinde kutu oluyordu. Harita ayrıntısı da kutuydu. | Çekmeceyi ve harita ayrıntısını kutudan çıkarıp üstte ince çizgiye çevirdim. | `fix(tasarım): iç içe kartlar kaldırıldı…` |
+| 8 | Tekrar eden kapsayıcı metni | Kart yokken hem "İlk kartını ekle" düğmesi hem "Henüz kart yok. + ile ekle." yazısı aynı şeyi söylüyordu. Ana sayfada boş listenin üstünde "Bekleyenler" başlığı duruyordu. | Yazıyı "Henüz kart yok." yaptım, boş durumda başlığı gizledim. | `fix(metin): kart yokken tekrar eden yönlendirme…` |
 
 ### Önce ve sonra
 
