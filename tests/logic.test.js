@@ -130,15 +130,41 @@ test('tekrarsız bitirme: kart tekrar listesine girmez', () => {
   assert.equal(PV.isActive(c), false);
 });
 
-test('erteleme: en fazla 2 hak, yalnızca günü gelince', () => {
+test('erteleme: yalnızca günü gelince; seçilen gün kadar öteler, sayar, sınavı aşmaz', () => {
   const c = card({ due: PV.today(NOW) });
-  assert.equal(PV.snooze(c, NOW), true);
-  assert.equal(c.due, PV.today(NOW, 1));
-  assert.equal(PV.snooze(c, NOW), false); // artık günü gelmedi
-  const t = NOW + DAY;
-  assert.equal(PV.snooze(c, t), true);
-  assert.equal(PV.snooze(c, t + DAY), false); // hak bitti
-  assert.equal(c.snoozes, 2);
+  assert.equal(PV.snooze(c, 3, NOW), true);
+  assert.equal(c.due, PV.today(NOW, 3));
+  assert.equal(PV.snooze(c, 1, NOW), false);               // artık günü gelmedi
+  for (let i = 1; i <= 3; i += 1) assert.equal(PV.snooze(c, 1, NOW + (i + 2) * DAY), true);
+  assert.equal(c.snoozes, 4);
+  const exam = card({ due: PV.today(NOW), examAt: PV.today(NOW, 4) });
+  PV.snooze(exam, 7, NOW);
+  assert.equal(exam.due, PV.today(NOW, 4));
+  const past = card({ due: PV.today(NOW), examAt: PV.today(NOW, -4) });
+  PV.snooze(past, 7, NOW);
+  assert.equal(past.due, PV.today(NOW, 7));                // geçmiş sınav sınır koymaz
+});
+
+test('needsAnswer: günü gelen açık kart sorar; bugün açılan, ileri tarihli, biten ve arşivdeki sormaz', () => {
+  assert.equal(PV.needsAnswer(overdue(0, { touchedAt: NOW - 3 * DAY }), NOW), true);
+  assert.equal(PV.needsAnswer(overdue(12), NOW), true);
+  assert.equal(PV.needsAnswer(card({ touchedAt: NOW - 3 * DAY }), NOW), false);
+  const looked = PV.touch(overdue(2), NOW);
+  assert.equal(PV.needsAnswer(looked, NOW), false);
+  assert.equal(PV.needsAnswer(looked, NOW + DAY), true);   // bitmediyse ertesi gün yeniden sorar
+  assert.equal(PV.needsAnswer(overdue(2, { archived: true }), NOW), false);
+  assert.equal(PV.needsAnswer(PV.finishCard(overdue(2), { outcome: 'x', repeat: true }, NOW - 2 * DAY), NOW), false);
+});
+
+test('dropCard: arşive kalkar, kayıt ve açılış sonrası orada kalır, önerilmez; geri alınabilir', () => {
+  const c = PV.dropCard(overdue(1), NOW);
+  const back = PV.migrate(JSON.parse(JSON.stringify({ version: 2, cards: [c] })), NOW).cards[0];
+  assert.equal(back.archived, true);
+  assert.equal(back.dropped, true);
+  assert.equal(PV.discover([back], NOW), null);
+  PV.restore(back, NOW);
+  assert.equal(back.archived, false);
+  assert.equal('dropped' in back, false);
 });
 
 test('groups: bölümler ve alan filtresi', () => {
@@ -215,7 +241,7 @@ test('normalizeCard: bozuk kayıtları ayıklar, sınırlar uygular', () => {
   assert.equal(PV.normalizeCard(null, NOW), null);
   assert.equal(PV.normalizeCard({ title: 'x' }, NOW), null);
   const c = PV.normalizeCard({
-    id: '../../x', title: 'T'.repeat(200), reason: 'r', space: 'Bilinmeyen', due: 'yarın', snoozes: 99, body: 5,
+    id: '../../x', title: 'T'.repeat(200), reason: 'r', space: 'Bilinmeyen', due: 'yarın', snoozes: 99999, body: 5,
   }, NOW);
   assert.equal(c.title.length, 80);
   assert.equal(c.space, 'Bilinmeyen');                   // özel alan adı geçerlidir; listede yoksa reconcileSpaces ekler
@@ -449,6 +475,11 @@ test('parseShare: yalnızca güvenli link ve temiz başlık', () => {
   assert.equal(PV.parseShare('?url=javascript%3Aalert(1)'), null);   // geçersiz link, başlık da yok
   assert.deepEqual(PV.parseShare('?url=javascript%3Aalert(1)&title=Ba%C5%9Fl%C4%B1k'), { title: 'Başlık', body: '' });
   assert.deepEqual(PV.parseShare('?url=https%3A%2F%2Fwww.ornek.com%2Fx'), { title: 'ornek.com', body: 'https://www.ornek.com/x' });
+  // Paylaş menüsü: link çoğu zaman text içinde gelir
+  assert.deepEqual(PV.parseShare('?title=Makale&text=https%3A%2F%2Fa.com%2Fx'), { title: 'Makale', body: 'https://a.com/x' });
+  assert.deepEqual(PV.parseShare('?text=G%C3%BCzel%20yaz%C4%B1%20https%3A%2F%2Fa.com%2Fx'), { title: 'Güzel yazı', body: 'https://a.com/x' });
+  assert.deepEqual(PV.parseShare('?text=Yaln%C4%B1zca%20bir%20not'), { title: 'Yalnızca bir not', body: 'Yalnızca bir not' });
+  assert.equal(PV.parseShare(`?text=${'a'.repeat(6000)}`).body.length, 5000);
   assert.equal(PV.parseShare(''), null);
   assert.equal(PV.parseShare('?baska=1'), null);
   assert.equal(PV.parseShare(`?title=${'a'.repeat(300)}`).title.length, 80);

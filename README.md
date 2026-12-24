@@ -23,6 +23,8 @@ Kullanıcı geri bildirimine göre tasarımı ve metinleri yeniledim. Soldaki il
 ## Neler yapar?
 
 - **Kart bırak:** başlık, neden, link ya da not ve ne zaman döneceğin. İstersen etiket, sınav tarihi, belge ekle. Alanlara göre (Ders, Proje, Kişisel…) ayır, kendi alanlarını yap.
+- **Nedenini sorar:** günü gelince "Bunu şunun için saklamıştın. Hâlâ lazım mı?" der. Şimdi bakarsın, sonraya bırakırsın ya da arşive kaldırırsın.
+- **Paylaş menüsünden kaydeder:** Android'de Saklıca'yı ana ekrana ekle, sonra herhangi bir sayfada Paylaş → Saklıca de.
 - **Zamanı gelince hatırlatır:** "Ne zaman döneceksin?" dersin, o gün ana sayfada karşına çıkar. Bildirim göndermez; telefonda hatırlatma için takvim dosyasını indirip takvimine ekle. Sınav tarihi girersen tekrarlar sıklaşır.
 - **Bitirince sorar:** tek cümlelik not. Yazdığın cevap "Tamamlananlar"da kalır, istersen 1, 3, 7 ve 14 gün sonra tekrar eder.
 - **Unutulanı fark eder:** dönüş günü geçtiği hâlde açmadığın kartlar soluklaşır, 10 gün sonra "Tozlu Raf"a düşer.

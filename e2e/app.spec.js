@@ -209,9 +209,9 @@ test.describe('kart akışı', () => {
     expect(card.due <= exam).toBe(true);
   });
 
-  test('Tozlu Raf: "İncele" kartı geri getirir', async ({ page }) => {
+  test('Tozlu Raf: "Şimdi bakıyorum" kartı geri getirir', async ({ page }) => {
     await open(page);
-    await page.locator('#dusty > li').getByRole('button', { name: 'İncele' }).click();
+    await page.locator('#dusty > li').getByRole('button', { name: 'Şimdi bakıyorum' }).click();
     await expect(page.locator('#dusty-section')).toBeHidden();
   });
 
@@ -272,6 +272,23 @@ test.describe('hızlı ekleme (yer imi)', () => {
     await expect(page.locator('textarea[name=body]')).toHaveValue('https://example.com/makale');
     await expect(page.locator('input[name=reason]')).toBeFocused();
     expect(new URL(page.url()).search).toBe('');
+  });
+
+  test('Paylaş menüsü: manifest hedefi çalışır, text içindeki link forma dolar, içerik sunucuya gitmez', async ({ page, request, context }) => {
+    const { share_target: target } = await (await request.get('/manifest.webmanifest')).json();
+    expect(target.method).toBe('GET');
+    await page.goto('/');
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.reload();                                         // sayfa artık service worker'ın denetiminde
+    const urls = [];
+    context.on('request', (r) => { if (r.serviceWorker()) urls.push(r.url()); });
+    const query = new URLSearchParams({ [target.params.title]: '', [target.params.text]: 'Güzel yazı https://example.com/yazi' });
+    await page.goto(`/${target.action.replace('./', '')}?${query}`);
+    await expect(page.locator('input[name=title]')).toHaveValue('Güzel yazı');
+    await expect(page.locator('textarea[name=body]')).toHaveValue('https://example.com/yazi');
+    await expect(page.locator('input[name=reason]')).toBeFocused();
+    expect(urls.some((u) => u.endsWith('/index.html'))).toBe(true);
+    expect(urls.filter((u) => u.includes('example.com'))).toEqual([]);
   });
 
   test('güvenli olmayan link kabul edilmez', async ({ page }) => {
@@ -421,13 +438,51 @@ test.describe('ana sayfa ve yeni arayüz', () => {
     await expect(card.getByRole('button', { name: 'Sil' })).toBeHidden();
   });
 
-  test('"Ertele" kartı yarına atar, kalan hakkı söyler', async ({ page }) => {
+  test('günü gelen kart nedenini sorar: "Sonra" seçilen güne atar', async ({ page }) => {
     await openHome(page);
-    await page.locator('#home-list > li', { hasText: 'türev kuralları' }).getByRole('button', { name: 'Ertele' }).click();
-    await expect(page.locator('#toast')).toContainText('1 erteleme hakkın kaldı');
+    const card = page.locator('#home-list > li', { hasText: 'türev kuralları' });
+    await expect(card).toContainText('Bunu şunun için saklamıştın:');
+    await expect(card).toContainText('Hâlâ lazım mı?');
+    await expect(card.getByRole('button', { name: 'Bitirdim' })).toBeHidden();
+    await card.getByRole('button', { name: 'Sonra' }).click();
+    await card.getByRole('button', { name: 'Vazgeç' }).click();
+    await expect(card.getByRole('button', { name: 'Şimdi bakıyorum' })).toBeVisible();
+    await card.getByRole('button', { name: 'Sonra' }).click();
+    await card.getByRole('button', { name: '3 gün' }).click();
+    await expect(page.locator('#toast')).toContainText('yeniden sorarım');
     await expect(page.locator('#home-list > li')).toHaveCount(1);
-    const card = (await readCards(page)).find((c) => c.id === 'ornek-turev');
-    expect(card.due).toBe(await day(page, 1));
+    expect((await readCards(page)).find((c) => c.id === 'ornek-turev').due).toBe(await day(page, 3));
+  });
+
+  test('"Şimdi bakıyorum" ayrıntıyı açar, linki yeni sekmede getirir, sonra "Bitirdim" çıkar', async ({ page, context }) => {
+    await context.route('https://ornek.test/**', (route) => route.fulfill({ contentType: 'text/html', body: 'sayfa' }));
+    await openHome(page);
+    await page.evaluate(() => {
+      const raw = JSON.parse(localStorage.getItem('pocketvault.v2'));
+      raw.cards.find((c) => c.id === 'ornek-turev').body = 'https://ornek.test/yazi';
+      localStorage.setItem('pocketvault.v2', JSON.stringify(raw));
+    });
+    await page.reload();
+    const card = page.locator('#home-list > li', { hasText: 'türev kuralları' });
+    const [popup] = await Promise.all([context.waitForEvent('page'), card.getByRole('button', { name: 'Şimdi bakıyorum' }).click()]);
+    expect(popup.url()).toBe('https://ornek.test/yazi');
+    await expect(card.locator('.link')).toBeVisible();
+    await expect(card).not.toContainText('Hâlâ lazım mı?');
+    await expect(card.getByRole('button', { name: 'Bitirdim' })).toBeVisible();
+    await page.reload();
+    await expect(card.getByRole('button', { name: 'Bitirdim' })).toBeVisible();   // aynı gün yeniden sormaz
+  });
+
+  test('"Artık gerekmiyor" kartı silmez, arşive kaldırır; geri alınır', async ({ page }) => {
+    await openHome(page);
+    await page.locator('#home-list > li', { hasText: 'türev kuralları' }).getByRole('button', { name: 'Artık gerekmiyor' }).click();
+    await expect(page.locator('#toast')).toContainText('arşive kalktı');
+    await page.reload();
+    await expect(page.locator('#home-list > li')).toHaveCount(1);
+    await page.getByRole('button', { name: 'Kartlar', exact: true }).click();
+    await page.locator('#archive-section summary').first().click();
+    await page.locator('#archive > li', { hasText: 'türev kuralları' }).getByRole('button', { name: 'Geri al' }).click();
+    await expect(page.locator('#card-list > li', { hasText: 'türev kuralları' })).toBeVisible();
   });
 
   test('yeni kart formu: dört alan görünür, "Ne zaman?" seçenekleri tarihi yazar', async ({ page }) => {

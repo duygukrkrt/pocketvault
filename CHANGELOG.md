@@ -1,5 +1,11 @@
 # Değişiklik günlüğü
 
+## 3.1.0
+- **Günü gelen kart nedenini sorar:** "Bunu şunun için saklamıştın. Hâlâ lazım mı?" Cevaplar: Şimdi bakıyorum (link varsa açar), Sonra (yarın, 3 gün, 1 hafta), Artık gerekmiyor (arşive kalkar, silinmez).
+- İki kez erteleme sınırı kalktı; kart kaç kez ertelendiğini söyler.
+- **Paylaş menüsünden kaydetme:** Android'de ana ekrana eklenen Saklıca, Paylaş menüsünde görünür. Paylaşılan içerik sunucuya gönderilmez.
+- Birim testleri 80, tarayıcı testleri 77.
+
 ## 3.0.0
 **Düzeltme**
 - Dönüş tarihi 10 günden ileride olan kartlar, günü gelmeden Tozlu Raf'a ya da arşive düşüyordu ve o gün ana sayfada çıkmıyordu. Sayaç artık dönüş gününden sonra başlıyor. Erken arşivlenen kartlar açılışta geri geliyor.
