@@ -28,7 +28,7 @@ async function openHome(page) {
 async function open(page) {
   await openHome(page);
   await page.getByRole('button', { name: 'Kartlar', exact: true }).click();
-  await expect(page.locator('#summary-title')).not.toBeEmpty();
+  await expect(page.locator('#list-title')).not.toBeEmpty();
   await openDusty(page);
 }
 
@@ -43,16 +43,29 @@ async function openMore(page) {
 }
 
 async function goMore(page) {
-  await page.getByRole('button', { name: 'Daha fazla', exact: true }).click();
+  await page.getByRole('button', { name: 'Ayarlar', exact: true }).click();
   await expect(page.locator('#more-view')).toBeVisible();
+  await page.evaluate(() => document.querySelectorAll('.setting').forEach((d) => { d.open = true; }));   // hepsi kapalı başlar, yalnızca Yedek açıktır
 }
+
+// Kartın ayrıntısı başlığa dokununca açılır.
+async function expand(card) {
+  await card.locator('.card-toggle').click();
+}
+
+// Düzenle ve Sil kartın "⋯" menüsündedir.
+async function menuItem(card, name) {
+  await card.locator('.menu summary').click();
+  await card.locator('.menu').getByRole('button', { name, exact: true }).click();
+}
+const edit = (card) => menuItem(card, 'Düzenle');
 
 async function clearSamples(page) {
   await page.getByRole('button', { name: 'Örnekleri kaldır' }).click();
   await expect(page.locator('#sample-banner')).toBeHidden();
 }
 
-async function addCard(page, { title, reason = 'Deneme için', body = '', space = 'Ders', tags = '', exam = '' }) {
+async function addCard(page, { title, reason = 'Deneme için', body = '', space = 'Ders', tags = '', exam = '', when = null }) {
   await page.getByRole('button', { name: 'Kart ekle' }).click();
   await page.fill('input[name=title]', title);
   await page.fill('input[name=reason]', reason);
@@ -62,19 +75,23 @@ async function addCard(page, { title, reason = 'Deneme için', body = '', space 
   await page.selectOption('select[name=space]', space);
   await openMore(page);
   if (tags) await page.fill('input[name=tags]', tags);
-  if (exam) { await openMore(page); await page.fill('input[name=examAt]', exam); }
+  if (exam) await page.fill('input[name=examAt]', exam);
+  if (when !== null) {
+    await page.getByLabel('Tarih seç').check();
+    await page.fill('input[name=due]', await day(page, when));
+  }
   await page.getByRole('button', { name: 'Kartı ekle' }).click();
   await expect(page.locator('#card-list > li', { hasText: title })).toBeVisible();
 }
 
 test.describe('ilk açılış ve örnek kartlar', () => {
-  test('örnek kartlar gelir, kapsülün içeriği ekrana çizilmez', async ({ page }) => {
+  test('örnek kartlar gelir; yarım kalan, bekleyen ve tozlu kart ayrı durur', async ({ page }) => {
     await open(page);
     await expect(page.locator('#sample-banner')).toBeVisible();
-    await expect(page.locator('#capsules > li')).toHaveCount(1);
+    await expect(page.locator('#resume-list > li')).toHaveCount(1);
+    await expect(page.locator('#card-list > li')).toHaveCount(2);
     await expect(page.locator('#dusty > li')).toHaveCount(1);
     await expect(page.locator('#card-list > li.review')).toHaveCount(1);
-    expect(await page.locator('body').innerText()).not.toContain('Bu dönem her hafta');
   });
 
   test('örnekleri temizleyince geri gelmez', async ({ page }) => {
@@ -124,11 +141,9 @@ test.describe('kart akışı', () => {
     await page.getByRole('button', { name: 'Kart ekle' }).click();
     await page.fill('input[name=title]', 'SQL injection notları');
     await page.fill('input[name=reason]', 'Siber ödevi için');
-    await openMore(page);
     await page.fill('textarea[name=body]', 'https://www.youtube.com/watch?v=abc');
-    await expect(page.locator('#suggest')).toContainText('Video');
+    await expect(page.locator('#suggest')).toContainText('Siber');
     await page.locator('#suggest').getByRole('button', { name: 'Uygula' }).click();
-    await expect(page.locator('input[name=minutes]')).toHaveValue('20');
     await expect(page.locator('select[name=space]')).toHaveValue('Siber');
     await openMore(page);
     await page.fill('input[name=tags]', '#SQL, web');
@@ -137,6 +152,8 @@ test.describe('kart akışı', () => {
     await page.getByRole('button', { name: 'Kartı ekle' }).click();
 
     const card = page.locator('#card-list > li', { hasText: 'SQL injection' });
+    await expect(card.locator('.link')).toBeHidden();                // ayrıntı başlığa dokununca açılır
+    await expand(card);
     await expect(card.locator('.link .chip')).toHaveText('Video');
     await expect(card.locator('.chip.exam')).toHaveText('Sınava 10 gün');
     await expect(card.getByRole('button', { name: '#sql' })).toBeVisible();
@@ -144,7 +161,7 @@ test.describe('kart akışı', () => {
     await expect(page.locator('#list-title')).toContainText('Arama sonuçları (1)');
   });
 
-  test('sınav tarihi geçmişte olamaz, kapsül sınavdan önce açılmalı', async ({ page }) => {
+  test('sınav tarihi geçmişte olamaz', async ({ page }) => {
     await open(page);
     await page.getByRole('button', { name: 'Kart ekle' }).click();
     await page.fill('input[name=title]', 'x');
@@ -155,19 +172,13 @@ test.describe('kart akışı', () => {
     await page.fill('input[name=examAt]', await day(page, -2));
     await page.getByRole('button', { name: 'Kartı ekle' }).click();
     await expect(page.locator('#form-error')).toContainText('geçmişte');
-    await openMore(page);
-    await page.fill('input[name=examAt]', await day(page, 5));
-    await openMore(page);
-    await page.fill('input[name=unlockAt]', await day(page, 8));
-    await page.getByRole('button', { name: 'Kartı ekle' }).click();
-    await expect(page.locator('#form-error')).toContainText('sınav gününden önce');
   });
 
-  test('"Yaptım": boş cümle engellenir, tekrar işaretliyse döngü başlar', async ({ page }) => {
+  test('"Bitirdim": boş cümle engellenir, tekrar işaretliyse döngü başlar', async ({ page }) => {
     await open(page);
     await clearSamples(page);
     await addCard(page, { title: 'Siber kartı', space: 'Siber' });
-    await page.locator('#card-list > li', { hasText: 'Siber kartı' }).getByRole('button', { name: 'Yaptım' }).click();
+    await page.locator('#card-list > li', { hasText: 'Siber kartı' }).getByRole('button', { name: 'Bitirdim' }).click();
     const dialog = page.locator('dialog[open]');
     await expect(dialog.getByLabel('Tekrar hatırlat')).toBeChecked();
     await dialog.getByRole('button', { name: 'Bitir' }).click();
@@ -187,7 +198,7 @@ test.describe('kart akışı', () => {
     await clearSamples(page);
     const exam = await day(page, 6);
     await addCard(page, { title: 'Vize konusu', space: 'Kişisel', exam });
-    await page.locator('#card-list > li', { hasText: 'Vize konusu' }).getByRole('button', { name: 'Yaptım' }).click();
+    await page.locator('#card-list > li', { hasText: 'Vize konusu' }).getByRole('button', { name: 'Bitirdim' }).click();
     const dialog = page.locator('dialog[open]');
     await expect(dialog.getByLabel('Tekrar hatırlat')).toBeChecked();   // Kişisel alanı ama sınavı var
     await dialog.locator('textarea').fill('Konu özeti');
@@ -210,9 +221,7 @@ test.describe('kart akışı', () => {
     await expect(page.locator('#card-list > li')).toHaveCount(1);
     await page.fill('#search', '#vize');
     await expect(page.locator('#card-list > li')).toHaveCount(1);
-    await page.fill('#search', 'kapsül');       // kilitli kartın başlığı bulunur
-    await expect(page.locator('#card-list > li')).toHaveCount(0);
-    await page.fill('#search', 'her hafta 3 kartı');  // kilitli kartın içeriği aramada sızmaz
+    await page.fill('#search', 'bulunmayan kelime');
     await expect(page.locator('#empty')).toContainText('Sonuç yok');
   });
 });
@@ -236,7 +245,7 @@ test.describe('toplu işlem', () => {
     await page.locator('#bulk-tag').click();
     await page.locator('dialog[open] input').fill('toplu, deneme');
     await page.locator('dialog[open]').getByRole('button', { name: 'Ekle' }).click();
-    await expect(page.locator('#card-list > li', { hasText: 'Birinci' }).getByRole('button', { name: '#toplu' })).toBeVisible();
+    await expect.poll(async () => (await readCards(page)).find((c) => c.title === 'Birinci').tags).toEqual(['toplu', 'deneme']);
 
     await page.locator('#bulk-delete').click();
     await page.locator('dialog[open]').getByRole('button', { name: 'Sil' }).click();
@@ -267,13 +276,13 @@ test.describe('hızlı ekleme (yer imi)', () => {
 
   test('güvenli olmayan link kabul edilmez', async ({ page }) => {
     await page.goto('/?url=javascript%3Aalert(1)');
-    await expect(page.locator('#summary-title')).not.toBeEmpty();
+    await expect(page.locator('#home-lead')).not.toBeEmpty();
     await expect(page.locator('#add-form')).toBeHidden();
   });
 
-  test('yer imi kodu "Daha fazla" ekranında hazır', async ({ page }) => {
+  test('yer imi kodu "Ayarlar" ekranında hazır', async ({ page }) => {
     await open(page);
-    await page.getByRole('button', { name: 'Daha fazla' }).click();
+    await goMore(page);
     const href = await page.locator('#bookmarklet').getAttribute('href');
     expect(href.startsWith('javascript:')).toBe(true);
     expect(href).toContain('localhost:4173');
@@ -283,7 +292,7 @@ test.describe('hızlı ekleme (yer imi)', () => {
 
   test('dosyadan açılınca (file://) yer imi kapalı ve nedeni yazılı', async ({ page }) => {
     await page.goto(pathToFileURL(path.join(__dirname, '..', 'index.html')).href);
-    await page.getByRole('button', { name: 'Daha fazla' }).click();
+    await goMore(page);
     await expect(page.locator('#bookmarklet-tools')).toBeHidden();
     await expect(page.locator('#bookmarklet-note')).toContainText('web adresinden');
   });
@@ -292,14 +301,14 @@ test.describe('hızlı ekleme (yer imi)', () => {
 test.describe('takvim ve yedek', () => {
   test('örnek kartlar takvime girmez; kendi kartın girer, başlık gizlenebilir', async ({ page }) => {
     await open(page);
-    await page.getByRole('button', { name: 'Daha fazla' }).click();
+    await goMore(page);
     await page.click('#ics-button');
     await expect(page.locator('#ics-status')).toContainText('eklenecek kart yok');
 
     await page.getByRole('button', { name: 'Kartlar' }).click();
     await clearSamples(page);
     await addCard(page, { title: 'Takvim kartı', exam: await day(page, 7) });
-    await page.getByRole('button', { name: 'Daha fazla' }).click();
+    await goMore(page);
 
     const [download] = await Promise.all([page.waitForEvent('download'), page.click('#ics-button')]);
     expect(download.suggestedFilename()).toBe('saklica-takvim.ics');
@@ -319,7 +328,7 @@ test.describe('takvim ve yedek', () => {
     await open(page);
     await clearSamples(page);
     await addCard(page, { title: 'Yedek kartı', tags: 'yedek', exam: await day(page, 9) });
-    await page.getByRole('button', { name: 'Daha fazla' }).click();
+    await goMore(page);
     const [download] = await Promise.all([page.waitForEvent('download'), page.click('#export-button')]);
     const file = await download.path();
     const data = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -328,19 +337,20 @@ test.describe('takvim ve yedek', () => {
 
     await page.evaluate(() => localStorage.removeItem('pocketvault.v2'));
     await page.reload();
-    await page.getByRole('button', { name: 'Daha fazla' }).click();
+    await goMore(page);
     await page.setInputFiles('#import-file', file);
     await page.locator('dialog[open]').getByRole('button', { name: 'Yükle' }).click();
     await expect(page.locator('#backup-status')).toContainText('1 kart yüklendi');
     await page.getByRole('button', { name: 'Kartlar' }).click();
     const card = page.locator('#card-list > li', { hasText: 'Yedek kartı' });
     await expect(card.locator('.chip.exam')).toHaveText('Sınava 9 gün');
+    await expand(card);
     await expect(card.getByRole('button', { name: '#yedek' })).toBeVisible();
   });
 
   test('bozuk yedek dosyası reddedilir', async ({ page }) => {
     await open(page);
-    await page.getByRole('button', { name: 'Daha fazla' }).click();
+    await goMore(page);
     await page.setInputFiles('#import-file', { name: 'bozuk.json', mimeType: 'application/json', buffer: Buffer.from('{ bu json değil') });
     await expect(page.locator('#backup-status')).toContainText('okunamadı');
   });
@@ -354,7 +364,7 @@ test.describe('takvim ve yedek', () => {
       ]));
     });
     await page.reload();
-    await expect(page.locator('#home-list > li', { hasText: 'Eski kart' })).toHaveCount(1);
+    await expect(page.locator('#home-empty')).toContainText('Sıradaki: Eski kart');
     await expect(page.locator('#sample-banner')).toBeHidden();
     const kept = await page.evaluate(() => localStorage.getItem('pocketvault.cards') !== null);
     expect(kept).toBe(true);
@@ -369,7 +379,7 @@ test.describe('haftalık özet', () => {
     await open(page);
     await clearSamples(page);
     await addCard(page, { title: 'Özet kartı', space: 'Siber' });
-    await page.locator('#card-list > li', { hasText: 'Özet kartı' }).getByRole('button', { name: 'Yaptım' }).click();
+    await page.locator('#card-list > li', { hasText: 'Özet kartı' }).getByRole('button', { name: 'Bitirdim' }).click();
     await page.locator('dialog[open] textarea').fill('Öğrendim');
     await page.locator('dialog[open]').getByRole('button', { name: 'Bitir' }).click();
     await page.getByRole('button', { name: 'Tamamlananlar', exact: true }).click();
@@ -379,31 +389,87 @@ test.describe('haftalık özet', () => {
 });
 
 test.describe('ana sayfa ve yeni arayüz', () => {
-  test('uygulama ana sayfada açılır: başlık, sayılar, keşif ve alan satırları', async ({ page }) => {
+  test('uygulama ana sayfada açılır: bugünün kartları en üstte, sonra günün kartı', async ({ page }) => {
     await openHome(page);
     await expect(page.locator('.hero-title')).toHaveText('Bugün');
-    await expect(page.locator('#home-figures li')).toHaveCount(3);
-    await expect(page.locator('#home-spaces li')).toHaveCount(5);
-    await expect(page.locator('#discover')).toBeVisible();
+    await expect(page.locator('#home-lead')).toHaveText('2 kart bekliyor · Sınava 4 gün');
+    await expect(page.locator('#home-list > li')).toHaveCount(2);
+    const first = await page.locator('#home-list > li').first().boundingBox();
+    const discover = await page.locator('#discover').boundingBox();
+    expect(first.y + first.height).toBeLessThan(900);            // kaydırmadan görünür
+    expect(discover.y).toBeGreaterThan(first.y);
     await expect(page.locator('#discover-card')).toContainText('React render mantığı');   // örneklerde tek aday: Tozlu Raf kartı
-    await expect(page.locator('#home-list > li').first()).toBeVisible();
-    await expect(page.locator('#cards-view')).toBeHidden();
+    await page.getByRole('button', { name: 'Tüm kartlar' }).click();
+    await expect(page.locator('#cards-view')).toBeVisible();
   });
 
-  test('yeni tasarım: ana sayfada alan kutuları yok; Tozlu Raf ve ek detaylar kapalı gelir', async ({ page }) => {
+  test('kart sade gelir: ayrıntı başlığa dokununca açılır, Düzenle ve Sil menüde', async ({ page }) => {
     await openHome(page);
-    await expect(page.locator('#home-spaces')).toBeHidden();
-    await page.getByRole('button', { name: 'Kartlar', exact: true }).click();
-    await expect(page.locator('#dusty-section')).toBeVisible();
-    await expect(page.locator('#dusty-section')).not.toHaveAttribute('open', '');
-    await expect(page.locator('#dusty > li').first()).toBeHidden();
+    const card = page.locator('#home-list > li', { hasText: 'türev kuralları' });
+    await expect(card.locator('.reason')).toBeVisible();
+    await expect(card.locator('.meta')).toContainText('Ders · Bugün');
+    await expect(card.locator('.body')).toBeHidden();
+    await expect(card.getByRole('button', { name: 'Sil' })).toBeHidden();
+    await card.locator('.reason').click({ force: true });          // başlık düğmesi bütün üst bölümü kaplar
+    await expect(card.locator('.body')).toBeVisible();
+    await card.locator('.menu summary').click();
+    await expect(card.getByRole('button', { name: 'Sil' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(card.getByRole('button', { name: 'Sil' })).toBeHidden();
+    await card.locator('.menu summary').click();
+    await page.locator('.hero-title').click();
+    await expect(card.getByRole('button', { name: 'Sil' })).toBeHidden();
+  });
+
+  test('"Ertele" kartı yarına atar, kalan hakkı söyler', async ({ page }) => {
+    await openHome(page);
+    await page.locator('#home-list > li', { hasText: 'türev kuralları' }).getByRole('button', { name: 'Ertele' }).click();
+    await expect(page.locator('#toast')).toContainText('1 erteleme hakkın kaldı');
+    await expect(page.locator('#home-list > li')).toHaveCount(1);
+    const card = (await readCards(page)).find((c) => c.id === 'ornek-turev');
+    expect(card.due).toBe(await day(page, 1));
+  });
+
+  test('yeni kart formu: dört alan görünür, "Ne zaman?" seçenekleri tarihi yazar', async ({ page }) => {
+    await open(page);
     await page.getByRole('button', { name: 'Kart ekle' }).click();
-    await expect(page.locator('#more-fields')).not.toHaveAttribute('open', '');
+    await expect(page.locator('textarea[name=body]')).toBeVisible();
     await expect(page.locator('input[name=examAt]')).toBeHidden();
-    await expect(page.locator('select[name=energy]')).toBeHidden();
-    await expect(page.locator('input[name=reason]')).toBeVisible();
+    await expect(page.locator('input[name=due]')).toBeHidden();
+    await expect(page.locator('input[name=due]')).toHaveValue(await day(page, 3));
+    await page.getByLabel('1 hafta').check();
+    await expect(page.locator('input[name=due]')).toHaveValue(await day(page, 7));
+    await page.getByLabel('Tarih seç').check();
+    await expect(page.locator('input[name=due]')).toBeVisible();
     await page.getByText('+ Daha fazla seçenek').click();
     await expect(page.locator('input[name=examAt]')).toBeVisible();
+    await page.getByLabel('Yarın').check();
+    await page.fill('input[name=title]', 'Yarınki kart');
+    await page.fill('input[name=reason]', 'r');
+    await page.getByRole('button', { name: 'Kartı ekle' }).click();
+    const card = (await readCards(page)).find((c) => c.title === 'Yarınki kart');
+    expect(card.due).toBe(await day(page, 1));
+  });
+
+  test('uzak tarihli kart günü gelince ana sayfada çıkar; eski kapsül normal karta döner', async ({ page }) => {
+    await openHome(page);
+    await page.evaluate(() => {
+      const old = Date.now() - 40 * 86400000;
+      const mk = (id, title, extra) => ({ id, title, reason: 'r', space: 'Ders', createdAt: old, touchedAt: old, minutes: 10, energy: 'low', ...extra });
+      localStorage.setItem('pocketvault.v2', JSON.stringify({ version: 2, cards: [
+        mk('uzak', 'Kırk gün önce kaydedildi', { due: PV.today() }),
+        mk('arsiv', 'Erken arşivlenmişti', { due: PV.today(), archived: true, archivedAt: old + 30 * 86400000 }),
+        mk('kapsul', 'Eski kapsül', { due: PV.today(Date.now(), 5), unlockAt: PV.today(Date.now(), 5), body: 'kapsül içeriği' }),
+      ] }));
+    });
+    await page.reload();
+    await expect(page.locator('#home-list > li')).toHaveCount(2);
+    await expect(page.locator('#home-list')).toContainText('Kırk gün önce kaydedildi');
+    await expect(page.locator('#home-list')).toContainText('Erken arşivlenmişti');
+    await page.getByRole('button', { name: 'Kartlar', exact: true }).click();
+    const capsule = page.locator('#card-list > li', { hasText: 'Eski kapsül' });
+    await expand(capsule);
+    await expect(capsule.locator('.body')).toHaveText('kapsül içeriği');
   });
 
   test('kart yokken ana sayfa kısa açıklama ve "İlk kartını ekle" gösterir', async ({ page }) => {
@@ -411,7 +477,6 @@ test.describe('ana sayfa ve yeni arayüz', () => {
     await clearSamples(page);
     await page.getByRole('button', { name: 'Ana sayfa' }).click();
     await expect(page.locator('#home-empty')).toContainText('Saklıca nasıl çalışır?');
-    await expect(page.locator('.figures')).toBeHidden();
     await page.locator('#home-empty').getByRole('button', { name: 'İlk kartını ekle' }).click();
     await expect(page.locator('#add-form')).toBeVisible();
   });
@@ -423,7 +488,7 @@ test.describe('ana sayfa ve yeni arayüz', () => {
     await page.getByRole('button', { name: 'Kart ekle' }).click();
     await page.fill('input[name=title]', 'Erken dönülecek');
     await page.fill('input[name=reason]', 'Önce');
-    await openMore(page);
+    await page.getByLabel('Tarih seç').check();
     await page.fill('input[name=due]', await day(page, 1));
     await page.getByRole('button', { name: 'Kartı ekle' }).click();
     await page.selectOption('#sort-order', 'due');
@@ -443,7 +508,8 @@ test.describe('ana sayfa ve yeni arayüz', () => {
     await page.locator('#spaces .space[data-space="Siber"]').click();
     await expect(page.locator('#cards-view')).toBeVisible();
     await expect(page.locator('#spaces .space[data-space="Siber"]')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('#card-list > li')).toHaveCount(1);
+    await expect(page.locator('#resume-list > li')).toHaveCount(1);
+    await expect(page.locator('#card-list > li')).toHaveCount(0);
   });
 
   test('kısayollar: / aramaya, N yeni karta götürür; yazarken tetiklenmez', async ({ page }) => {
@@ -495,7 +561,7 @@ test.describe('ana sayfa ve yeni arayüz', () => {
     expect(manifest.icons.some((i) => i.purpose === 'maskable')).toBe(true);
   });
 
-  test('geniş ekranda menü üstte yatay, kartlar iki sütunlu', async ({ browser }) => {
+  test('geniş ekranda menü üstte yatay, içerik ortada tek sütun', async ({ browser }) => {
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     const page = await context.newPage();
     await page.goto('/');
@@ -504,20 +570,16 @@ test.describe('ana sayfa ve yeni arayüz', () => {
     expect(nav.y).toBeLessThan(120);
     expect(nav.height).toBeLessThan(100);                       // yatay üst menü
     const main = await page.locator('main').boundingBox();
-    expect(main.y).toBeGreaterThan(nav.y);                      // içerik menünün altında, tam genişlikte
-    expect(main.width).toBeGreaterThan(900);
-    await page.getByRole('button', { name: 'Kartlar', exact: true }).click();
-    const side = await page.locator('.side').boundingBox();
-    const flow = await page.locator('.flow').boundingBox();
-    expect(flow.x).toBeGreaterThan(side.x + side.width);        // yan yana
+    expect(main.y).toBeGreaterThan(nav.y);                      // içerik menünün altında, ortada
+    expect(main.width).toBeLessThanOrEqual(680);                // satırlar okunur uzunlukta
+    expect(Math.abs(main.x + main.width / 2 - 640)).toBeLessThan(12);
     await context.close();
   });
 });
 
 test.describe('kart düzenleme', () => {
   // Kartı sil/ertele gibi eylemlerle karışmasın diye kartı başlığıyla bulup "Düzenle"ye basar.
-  const editButton = (page, title) =>
-    page.locator('#card-list > li', { hasText: title }).getByRole('button', { name: 'Düzenle' });
+  const editCard = (page, title) => edit(page.locator('#card-list > li', { hasText: title }));
 
   test('yazım hatası düzeltilir; kart aynı kalır, kimlik ve oluşturulma zamanı değişmez', async ({ page }) => {
     await open(page);
@@ -525,7 +587,7 @@ test.describe('kart düzenleme', () => {
     await addCard(page, { title: 'Kuantum fzik', reason: 'Vize için', tags: 'vize', space: 'Ders' });
     const before = (await readCards(page))[0];
 
-    await editButton(page, 'Kuantum fzik').click();
+    await editCard(page, 'Kuantum fzik');
     await expect(page.locator('#form-title')).toHaveText('Kartı düzenle');
     await expect(page.locator('#form-submit')).toHaveText('Değişiklikleri kaydet');
     await expect(page.locator('input[name=title]')).toHaveValue('Kuantum fzik');
@@ -552,7 +614,7 @@ test.describe('kart düzenleme', () => {
     await open(page);
     await clearSamples(page);
     await addCard(page, { title: 'Sabit kart' });
-    await editButton(page, 'Sabit kart').click();
+    await editCard(page, 'Sabit kart');
     await page.fill('input[name=title]', 'Bunu kaydetme');
     await page.getByRole('button', { name: 'Vazgeç' }).click();
     await expect(page.locator('#card-list > li', { hasText: 'Sabit kart' })).toBeVisible();
@@ -568,7 +630,7 @@ test.describe('kart düzenleme', () => {
     await open(page);
     await clearSamples(page);
     await addCard(page, { title: 'Dolu kart' });
-    await editButton(page, 'Dolu kart').click();
+    await editCard(page, 'Dolu kart');
     await page.fill('input[name=title]', '   ');
     await page.fill('input[name=reason]', 'x');
     await page.getByRole('button', { name: 'Değişiklikleri kaydet' }).click();
@@ -580,9 +642,9 @@ test.describe('kart düzenleme', () => {
     await openHome(page);
     await clearSamples(page);
     await page.getByRole('button', { name: 'Kartlar', exact: true }).click();
-    await addCard(page, { title: 'Ana sayfa kartı' });
+    await addCard(page, { title: 'Ana sayfa kartı', when: 0 });
     await page.getByRole('button', { name: 'Ana sayfa', exact: true }).click();
-    await page.locator('#home-list > li', { hasText: 'Ana sayfa kartı' }).getByRole('button', { name: 'Düzenle' }).click();
+    await edit(page.locator('#home-list > li', { hasText: 'Ana sayfa kartı' }));
     await expect(page.locator('#add-form')).toBeVisible();
     await page.fill('input[name=title]', 'Ana sayfa kartı (düzeltildi)');
     await page.getByRole('button', { name: 'Değişiklikleri kaydet' }).click();
@@ -591,7 +653,7 @@ test.describe('kart düzenleme', () => {
 
   test('örnek kart düzenlenince kullanıcının kartı olur, "Örnekleri kaldır" onu silmez', async ({ page }) => {
     await open(page);
-    await editButton(page, 'Vize öncesi: türev kuralları').click();
+    await editCard(page, 'Vize öncesi: türev kuralları');
     await page.fill('input[name=title]', 'Türev: kendi notum');
     await page.getByRole('button', { name: 'Değişiklikleri kaydet' }).click();
     await clearSamples(page);
@@ -604,17 +666,9 @@ test.describe('kart düzenleme', () => {
   test('tozlanmış kart düzenlenince Tozlu Raf\'tan çıkar', async ({ page }) => {
     await open(page);
     await expect(page.locator('#dusty > li')).toHaveCount(1);
-    await page.locator('#dusty > li').getByRole('button', { name: 'Düzenle' }).click();
+    await edit(page.locator('#dusty > li'));
     await page.getByRole('button', { name: 'Değişiklikleri kaydet' }).click();
     await expect(page.locator('#dusty > li')).toHaveCount(0);
-  });
-
-  test('kilitli kapsülde Düzenle yoktur; içerik forma hiç konmaz', async ({ page }) => {
-    await open(page);
-    const capsule = page.locator('#capsules > li');
-    await expect(capsule).toHaveCount(1);
-    await expect(capsule.getByRole('button', { name: 'Düzenle', exact: true })).toHaveCount(0);
-    expect(await page.locator('body').innerText()).not.toContain('Bu dönem her hafta');
   });
 
   test('belge kaldırılır; belge adı karttan silinir', async ({ page }) => {
@@ -625,9 +679,9 @@ test.describe('kart düzenleme', () => {
     await page.fill('input[name=reason]', 'Deneme');
     await page.setInputFiles('input[name=file]', { name: 'ders-notu.txt', mimeType: 'text/plain', buffer: Buffer.from('merhaba') });
     await page.getByRole('button', { name: 'Kartı ekle' }).click();
-    await expect(page.locator('#card-list > li', { hasText: 'Belge: ders-notu.txt' })).toBeVisible();
+    await expect(page.locator('#card-list > li', { hasText: 'Belge: ders-notu.txt' })).toHaveCount(1);
 
-    await editButton(page, 'Belgeli kart').click();
+    await editCard(page, 'Belgeli kart');
     await expect(page.locator('#remove-file')).toBeVisible();
     await expect(page.locator('#current-file')).toHaveText('ders-notu.txt');
     await page.locator('#remove-file input').check();
@@ -635,7 +689,7 @@ test.describe('kart düzenleme', () => {
     await expect(page.locator('#card-list > li', { hasText: 'Belgeli kart' })).not.toContainText('Belge:');
     expect((await readCards(page))[0].fileName).toBe('');
     // Belgesiz kartta "kaldır" kutusu görünmez
-    await editButton(page, 'Belgeli kart').click();
+    await editCard(page, 'Belgeli kart');
     await expect(page.locator('#remove-file')).toBeHidden();
   });
 
@@ -647,10 +701,10 @@ test.describe('kart düzenleme', () => {
     await page.fill('input[name=reason]', 'Deneme');
     await page.setInputFiles('input[name=file]', { name: 'eski.txt', mimeType: 'text/plain', buffer: Buffer.from('eski') });
     await page.getByRole('button', { name: 'Kartı ekle' }).click();
-    await editButton(page, 'Değişen belge').click();
+    await editCard(page, 'Değişen belge');
     await page.setInputFiles('input[name=file]', { name: 'yeni.txt', mimeType: 'text/plain', buffer: Buffer.from('yeni') });
     await page.getByRole('button', { name: 'Değişiklikleri kaydet' }).click();
-    await expect(page.locator('#card-list > li', { hasText: 'Belge: yeni.txt' })).toBeVisible();
+    await expect(page.locator('#card-list > li', { hasText: 'Belge: yeni.txt' })).toHaveCount(1);
     const stored = await page.evaluate(() => new Promise((resolve, reject) => {
       const open = indexedDB.open('pocketvault.files');
       open.onerror = () => reject(open.error);
@@ -666,8 +720,8 @@ test.describe('kart düzenleme', () => {
 
   test('dönüş günü geçmişte kalmış kart düzenlenebilir (tarih sınırı takılmaz)', async ({ page }) => {
     await open(page);
-    // Örnek "React render mantığı" kartı Tozlu Raf'ta ve dönüş günü 5 gün önce
-    await page.locator('#dusty > li', { hasText: 'React render mantığı' }).getByRole('button', { name: 'Düzenle' }).click();
+    // Örnek "React render mantığı" kartı Tozlu Raf'ta ve dönüş günü 12 gün önce
+    await edit(page.locator('#dusty > li', { hasText: 'React render mantığı' }));
     const due = await page.inputValue('input[name=due]');
     expect(due < (await day(page, 0))).toBe(true);
     await page.fill('input[name=reason]', 'Gereksiz render\'ları azaltmak için');
@@ -683,7 +737,7 @@ test.describe('kart düzenleme', () => {
       const ctx = await browser.newContext({ viewport: { width: w, height: h } });
       const page = await ctx.newPage();
       await open(page);
-      await editButton(page, 'Vize öncesi: türev kuralları').click();
+      await editCard(page, 'Vize öncesi: türev kuralları');
       await expect(page.locator('#add-form')).toBeVisible();
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(overflow).toBeLessThanOrEqual(0);
@@ -701,7 +755,7 @@ test.describe('kendi alanların', () => {
     await expect(page.locator('#spaces-panel')).toBeVisible();
   }
 
-  test('ana sayfadaki düğme Alanlarım bölümünü açar; beş varsayılan alan renkli ve simgeli', async ({ page }) => {
+  test('Ayarlar\'da Alanlarım: beş varsayılan alan renkli ve simgeli', async ({ page }) => {
     await openSpaces(page);
     await expect(page.locator('#space-manager > li')).toHaveCount(5);
     await expect(page.locator('#space-limit')).toHaveText('5 / 8 alan');
@@ -709,7 +763,7 @@ test.describe('kendi alanların', () => {
     await expect(page.locator('#space-manager > li[data-space="Siber"]')).toHaveAttribute('data-color', 'purple');
   });
 
-  test('alan eklenir: ad, renk ve simge seçilir; formda, ana sayfada ve toplu işlemde görünür', async ({ page }) => {
+  test('alan eklenir: ad, renk ve simge seçilir; formda, kartlarda ve toplu işlemde görünür', async ({ page }) => {
     await openSpaces(page);
     await page.getByRole('button', { name: 'Alan ekle' }).click();
     const d = page.locator('dialog[open]');
@@ -722,9 +776,9 @@ test.describe('kendi alanların', () => {
     expect((await readSpaces(page))[5]).toEqual({ name: 'Spor', color: 'teal', icon: 'dumbbell' });
     await expect(page.locator('select[name=space] option')).toHaveText(['Ders', 'Proje', 'Kişisel', 'İlham', 'Siber', 'Spor']);
     await expect(page.locator('#bulk-space option')).toHaveCount(7);
-    await page.getByRole('button', { name: 'Ana sayfa' }).click();
-    await expect(page.locator('#home-spaces li')).toHaveCount(6);
-    await expect(page.locator('#home-spaces [data-space="Spor"]')).toHaveAttribute('data-icon', 'dumbbell');
+    await page.getByRole('button', { name: 'Kartlar', exact: true }).click();
+    await expect(page.locator('#spaces .space')).toHaveCount(6);
+    await expect(page.locator('#spaces [data-space="Spor"]')).toHaveAttribute('data-icon', 'dumbbell');
   });
 
   test('boş ad ve aynı ad reddedilir, hata yazılır', async ({ page }) => {
@@ -764,8 +818,8 @@ test.describe('kendi alanların', () => {
     expect(cards.filter((c) => c.space === 'Siber')).toHaveLength(0);
     expect(cards.filter((c) => c.space === 'Güvenlik')).toHaveLength(1);
     await page.reload();
-    await expect(page.locator('#home-spaces [data-space="Güvenlik"]')).toHaveAttribute('data-color', 'rose');
-    await expect(page.locator('#home-spaces [data-space="Siber"]')).toHaveCount(0);
+    await expect(page.locator('#spaces [data-space="Güvenlik"]')).toHaveAttribute('data-color', 'rose');
+    await expect(page.locator('#spaces [data-space="Siber"]')).toHaveCount(0);
   });
 
   test('yeniden adlandırılmış alana öneri simgesiyle ulaşır', async ({ page }) => {
@@ -814,7 +868,7 @@ test.describe('kendi alanların', () => {
     await page.getByRole('button', { name: 'Kartlar', exact: true }).click();
     await clearSamples(page);
     await addCard(page, { title: 'Koşu planı', space: 'Spor' });
-    await page.getByRole('button', { name: 'Daha fazla' }).click();
+    await goMore(page);
     const [download] = await Promise.all([page.waitForEvent('download'), page.click('#export-button')]);
     const file = await download.path();
     const data = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -822,7 +876,7 @@ test.describe('kendi alanların', () => {
 
     await page.evaluate(() => localStorage.removeItem('pocketvault.v2'));
     await page.reload();
-    await page.getByRole('button', { name: 'Daha fazla' }).click();
+    await goMore(page);
     await page.setInputFiles('#import-file', file);
     await page.locator('dialog[open]').getByRole('button', { name: 'Yükle' }).click();
     await expect(page.locator('#backup-status')).toContainText('1 kart yüklendi');
@@ -838,7 +892,7 @@ test.describe('kendi alanların', () => {
       localStorage.setItem('pocketvault.v2', JSON.stringify(raw));
     });
     await page.reload();
-    await page.getByRole('button', { name: 'Daha fazla' }).click();
+    await goMore(page);
     await page.setInputFiles('#import-file', `${file}.old.json`);
     await page.locator('dialog[open]').getByRole('button', { name: 'Yükle' }).click();
     await expect(page.locator('#backup-status')).toContainText('1 kart yüklendi');
@@ -863,16 +917,21 @@ test.describe('nerede kalmıştım', () => {
   test('örnek kartta not görünür; Kartlar ekranında "Yarım kalanlar" listesi çıkar', async ({ page }) => {
     await open(page);
     const item = page.locator('#resume-list > li', { hasText: 'OWASP' });
+    await expand(item);
+    await expect(item.locator('.progress')).toBeVisible();
     await expect(item).toContainText('Son durum: A01 ve A02 bölümlerini okudum');
     await expect(item).toContainText('Sıradaki adım: A03 Injection bölümünü oku');
-    await expect(page.locator('#resume-hint')).toBeHidden();
+    await expect(page.locator('#card-list > li', { hasText: 'OWASP' })).toHaveCount(0);   // aynı kart iki kez görünmez
+    await page.selectOption('#sort-order', 'due');               // başka sıralamada tek liste
+    await expect(page.locator('#resume')).toBeHidden();
+    await expect(page.locator('#card-list > li', { hasText: 'OWASP' })).toHaveCount(1);
   });
 
-  test('"Durumu güncelle" düzenleme formunu sıradaki adım alanında açar; kayıt kartta ve listede görünür', async ({ page }) => {
+  test('yarım kalan kartın durumu düzenlemeden güncellenir; notu olan kartta ek alanlar açık gelir', async ({ page }) => {
     await open(page);
-    await page.locator('#resume-list > li', { hasText: 'OWASP' }).getByRole('button', { name: 'Durumu güncelle' }).click();
+    await edit(page.locator('#resume-list > li', { hasText: 'OWASP' }));
     await expect(page.locator('#add-form')).toBeVisible();
-    await expect(page.locator('input[name=nextStep]')).toBeFocused();
+    await expect(page.locator('input[name=nextStep]')).toBeVisible();
     await expect(page.locator('input[name=lastState]')).toHaveValue('A01 ve A02 bölümlerini okudum');
     await openMore(page);
     await page.fill('input[name=lastState]', 'A03 de bitti');
@@ -884,9 +943,7 @@ test.describe('nerede kalmıştım', () => {
     expect(owasp.lastState).toBe('A03 de bitti');
     expect(owasp.nextStep).toBe('A04 bölümüne geç');
     expect(owasp.sample).toBe(false);
-    await expect(page.locator('#card-list > li', { hasText: 'OWASP' })).toContainText('Sıradaki adım: A04 bölümüne geç');
-    await page.getByRole('button', { name: 'Ana sayfa' }).click();
-    await expect(page.locator('#resume-list > li', { hasText: 'OWASP' })).toContainText('A04 bölümüne geç');
+    await expect(page.locator('#resume-list > li', { hasText: 'OWASP' })).toContainText('Sıradaki adım: A04 bölümüne geç');
   });
 
   test('yeni kartta not yazılır; notu silince kart listeden çıkar; kart yoksa bölüm gizli', async ({ page }) => {
@@ -905,7 +962,7 @@ test.describe('nerede kalmıştım', () => {
     await page.getByRole('button', { name: 'Kartlar', exact: true }).click();
     await expect(page.locator('#resume-list > li')).toHaveCount(1);
 
-    await page.locator('#resume-list > li').getByRole('button', { name: 'Durumu güncelle' }).click();
+    await edit(page.locator('#resume-list > li'));
     await openMore(page);
     await page.fill('input[name=lastState]', '');
     await openMore(page);
@@ -913,38 +970,23 @@ test.describe('nerede kalmıştım', () => {
     await page.getByRole('button', { name: 'Değişiklikleri kaydet' }).click();
     await page.getByRole('button', { name: 'Kartlar', exact: true }).click();
     await expect(page.locator('#resume-list > li')).toHaveCount(0);
-    await expect(page.locator('#resume-hint')).toBeVisible();   // kart var, not yok: ipucu
-  });
-
-  test('kilitli kapsülün notu hiçbir yerde görünmez', async ({ page }) => {
-    await open(page);
-    await clearSamples(page);
-    await page.evaluate(() => {
-      const raw = JSON.parse(localStorage.getItem('pocketvault.v2'));
-      raw.cards.push({ id: 'k1', title: 'Gizli kapsül', reason: 'r', space: 'Ders', unlockAt: PV.today(Date.now(), 9), lastState: 'GİZLİ-DURUM', nextStep: 'GİZLİ-ADIM', createdAt: 1, touchedAt: Date.now() });
-      localStorage.setItem('pocketvault.v2', JSON.stringify(raw));
-    });
-    await page.reload();
-    await expect(page.locator('body')).not.toContainText('GİZLİ-DURUM');
-    await page.getByRole('button', { name: 'Kartlar', exact: true }).click();
-    await expect(page.locator('body')).not.toContainText('GİZLİ-ADIM');
-    await page.fill('#search', 'adım');
-    await expect(page.locator('#card-list > li')).toHaveCount(0);
+    await expect(page.locator('#card-list > li')).toHaveCount(1);
   });
 
   test('dar ekranda ana sayfa ve not bloğu taşmaz', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 });
-    await openHome(page);
+    await open(page);
+    await expand(page.locator('#resume-list > li'));
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 });
 
-test.describe('keşif ve haftalık özet (ana sayfa)', () => {
+test.describe('günün kartı', () => {
   const dustyCards = (page) => page.evaluate(() => {
     const raw = JSON.parse(localStorage.getItem('pocketvault.v2'));
     const old = Date.now() - 20 * 86400000;
     for (const [id, title] of [['t1', 'Birinci tozlu'], ['t2', 'İkinci tozlu'], ['t3', 'Üçüncü tozlu']]) {
-      raw.cards.push({ id, title, reason: 'r', space: 'Ders', createdAt: old, touchedAt: old, due: PV.today(Date.now(), -5) });
+      raw.cards.push({ id, title, reason: 'r', space: 'Ders', createdAt: old, touchedAt: old, due: PV.today(Date.now(), -15) });
     }
     localStorage.setItem('pocketvault.v2', JSON.stringify(raw));
   });
@@ -971,109 +1013,6 @@ test.describe('keşif ve haftalık özet (ana sayfa)', () => {
     expect(await page.locator('.discover-title').textContent()).toBe(seen[0]);
   });
 
-  test('ana sayfada haftalık özet cümlesi ve 7 günlük şerit var; "Haftanın özeti" Ne çıktı? ekranını açar', async ({ page }) => {
-    await openHome(page);
-    await expect(page.locator('#home-week > li')).toHaveCount(7);
-    await expect(page.locator('#home-week-note')).toContainText('Son 7 günde');
-    await page.getByRole('button', { name: 'Haftanın özeti' }).click();
-    await expect(page.locator('#report')).toBeVisible();
-  });
-
-  test('bitirilen kart haftalık özet cümlesine yansır', async ({ page }) => {
-    await open(page);
-    await clearSamples(page);
-    await addCard(page, { title: 'Özet kartı' });
-    await page.locator('#card-list > li', { hasText: 'Özet kartı' }).getByRole('button', { name: 'Yaptım' }).click();
-    await page.locator('dialog[open] textarea').fill('Öğrendim');
-    await page.locator('dialog[open]').getByRole('button', { name: 'Bitir' }).click();
-    await page.getByRole('button', { name: 'Ana sayfa' }).click();
-    await expect(page.locator('#home-week-note')).toContainText('1 kart bitirdin');
-  });
-
-  test('dar ekranda ana sayfa taşmaz ve hafta şeridi görünür', async ({ page }) => {
-    await page.setViewportSize({ width: 360, height: 740 });
-    await openHome(page);
-    await expect(page.locator('#home-week')).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  });
-});
-
-test.describe('hafıza raporu', () => {
-  // Ders: 5 tekrarın 2'si; Proje: 4 tekrarın 4'ü; toplam 4 biten kart + 9 tekrar
-  async function seedReport(page) {
-    await page.evaluate(() => {
-      const now = Date.now();
-      const day = 86400000;
-      const mk = (id, space, doneDaysAgo, reviews, extra = {}) => ({
-        id, title: `Gizli başlık ${id}`, reason: 'r', space, createdAt: now - (doneDaysAgo + 3) * day, touchedAt: now - doneDaysAgo * day,
-        doneAt: now - doneDaysAgo * day, outcome: 'çıktı', repeat: true, due: PV.today(now, 3),
-        reviews: reviews.map(([ago, ok]) => ({ at: now - ago * day, ok })), ...extra,
-      });
-      localStorage.setItem('pocketvault.v2', JSON.stringify({
-        version: 2,
-        cards: [
-          mk('d1', 'Ders', 9, [[8, false], [6, true], [2, false]]),
-          mk('d2', 'Ders', 9, [[8, false], [6, true]]),
-          mk('p1', 'Proje', 9, [[8, true], [7, true]]),
-          mk('p2', 'Proje', 9, [[3, true], [2, true]], { mastered: true }),
-        ],
-      }));
-      localStorage.setItem('pocketvault.seeded', '1');
-    });
-    await page.reload();
-    await page.getByRole('button', { name: 'Tamamlananlar', exact: true }).click();
-  }
-
-  test('veri azken "biraz daha kullan" yazar; kopyala düğmesi ve çubuklar gizli', async ({ page }) => {
-    await openHome(page);
-    await page.getByRole('button', { name: 'Tamamlananlar', exact: true }).click();
-    await expect(page.locator('#memory-lead')).toContainText('Rapor için 0 / 10 işlem gerekli');
-    await expect(page.locator('#memory-lead')).toContainText('/ 10 işlem');
-    await expect(page.locator('#memory-insights > li')).toHaveCount(0);
-    await expect(page.locator('#memory-spaces')).toBeHidden();
-    await expect(page.getByRole('button', { name: 'Raporu kopyala' })).toBeHidden();
-  });
-
-  test('yeterli veriyle özet cümleler, alan çubukları ve en zayıf alan görünür', async ({ page }) => {
-    await openHome(page);
-    await seedReport(page);
-    await expect(page.locator('#memory-insights')).toContainText('Toplam 4 kart bitirdin, 9 tekrar yaptın.');
-    await expect(page.locator('#memory-insights')).toContainText('En çok unuttuğun alan: Ders');
-    await expect(page.locator('#memory-insights')).toContainText('En iyi hatırladığın alan: Proje');
-    await expect(page.locator('#memory-bars > li')).toHaveCount(2);
-    await expect(page.locator('#memory-bars > li[data-space="Ders"] .value')).toHaveText('%40');
-    await expect(page.locator('#memory-bars > li[data-space="Proje"] .value')).toHaveText('%100');
-    const width = await page.locator('#memory-bars > li[data-space="Ders"] .track i').evaluate((n) => n.getBoundingClientRect().width / n.parentElement.getBoundingClientRect().width);
-    expect(width).toBeGreaterThan(0.35);
-    expect(width).toBeLessThan(0.45);
-  });
-
-  test('"Raporu kopyala" Markdown verir; kart başlığı ve içeriği sızmaz', async ({ page, context }) => {
-    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-    await openHome(page);
-    await seedReport(page);
-    await page.getByRole('button', { name: 'Raporu kopyala' }).click();
-    await expect(page.locator('#memory-status')).toContainText('kopyalandı');
-    const text = await page.evaluate(() => navigator.clipboard.readText());
-    expect(text).toMatch(/^# Saklıca hafıza raporu/);
-    expect(text).toContain('| Ders | 2 | 5 | %40 |');
-    expect(text).not.toContain('Gizli başlık');
-    expect(text).not.toContain('çıktı');
-  });
-
-  test('örnek kartlar rapora girmez; yeni kullanıcıda 0 işlem yazar', async ({ page }) => {
-    await openHome(page);
-    await page.getByRole('button', { name: 'Tamamlananlar', exact: true }).click();
-    await expect(page.locator('#memory-lead')).toContainText('0 / 10 işlem');
-  });
-
-  test('dar ekranda rapor taşmaz', async ({ page }) => {
-    await page.setViewportSize({ width: 360, height: 740 });
-    await openHome(page);
-    await seedReport(page);
-    await expect(page.locator('#memory-bars > li')).toHaveCount(2);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  });
 });
 
 test.describe('bağlantılar ve zincirleme kart', () => {
@@ -1088,7 +1027,7 @@ test.describe('bağlantılar ve zincirleme kart', () => {
 
   test('forma kart bağlanır; bağlı kart her iki kartta da görünür; çip bağlanan karta götürür', async ({ page }) => {
     await twoCards(page);
-    await byTitle(page, 'İntegral girişi').getByRole('button', { name: 'Düzenle', exact: true }).click();
+    await edit(byTitle(page, 'İntegral girişi'));
     await openMore(page);
     await page.fill('#link-search', 'türev');
     await page.getByRole('button', { name: 'Türev kuralları kartını bağla' }).click();
@@ -1101,18 +1040,19 @@ test.describe('bağlantılar ve zincirleme kart', () => {
     // bağlantı iki yönlüdür: türev kartında da görünür
     const b = byTitle(page, 'Türev kuralları');
     await expect(b.locator('.related')).toContainText('İntegral girişi');
+    await expand(b);
     await b.locator('.link-chip', { hasText: 'İntegral girişi' }).click();
     await expect(page.locator('#card-list > li.flash')).toContainText('İntegral girişi');
   });
 
   test('bağlı kart silinince bağlantı kalmaz', async ({ page }) => {
     await twoCards(page);
-    await byTitle(page, 'İntegral girişi').getByRole('button', { name: 'Düzenle', exact: true }).click();
+    await edit(byTitle(page, 'İntegral girişi'));
     await openMore(page);
     await page.fill('#link-search', 'türev');
     await page.getByRole('button', { name: 'Türev kuralları kartını bağla' }).click();
     await page.getByRole('button', { name: 'Değişiklikleri kaydet' }).click();
-    await byTitle(page, 'Türev kuralları').getByRole('button', { name: 'Sil' }).click();
+    await menuItem(byTitle(page, 'Türev kuralları'), 'Sil');
     await page.locator('dialog[open]').getByRole('button', { name: 'Sil' }).click();
     await expect(byTitle(page, 'İntegral girişi').locator('.related')).toHaveCount(0);
     expect((await readCards(page))[0].links).toEqual([]);
@@ -1136,11 +1076,11 @@ test.describe('bağlantılar ve zincirleme kart', () => {
     await expect(page.locator('#link-results')).toBeVisible();
   });
 
-  test('Yaptım: "bu bir soru doğurdu" yeni kartı bitirilen karta bağlı açar', async ({ page }) => {
+  test('Bitirdim: "bu bir soru doğurdu" yeni kartı bitirilen karta bağlı açar', async ({ page }) => {
     await open(page);
     await clearSamples(page);
     await addCard(page, { title: 'Ana konu' });
-    await page.locator('#card-list > li', { hasText: 'Ana konu' }).getByRole('button', { name: 'Yaptım' }).click();
+    await page.locator('#card-list > li', { hasText: 'Ana konu' }).getByRole('button', { name: 'Bitirdim' }).click();
     const d = page.locator('dialog[open]');
     await d.locator('textarea').fill('Şunu öğrendim');
     await d.getByLabel('Bu bir soru doğurdu').check();
@@ -1161,17 +1101,17 @@ test.describe('bağlantılar ve zincirleme kart', () => {
 
   test('yedek bağlantıları taşır', async ({ page }) => {
     await twoCards(page);
-    await byTitle(page, 'İntegral girişi').getByRole('button', { name: 'Düzenle', exact: true }).click();
+    await edit(byTitle(page, 'İntegral girişi'));
     await openMore(page);
     await page.fill('#link-search', 'türev');
     await page.getByRole('button', { name: 'Türev kuralları kartını bağla' }).click();
     await page.getByRole('button', { name: 'Değişiklikleri kaydet' }).click();
-    await page.getByRole('button', { name: 'Daha fazla' }).click();
+    await goMore(page);
     const [download] = await Promise.all([page.waitForEvent('download'), page.click('#export-button')]);
     const file = await download.path();
     await page.evaluate(() => localStorage.removeItem('pocketvault.v2'));
     await page.reload();
-    await page.getByRole('button', { name: 'Daha fazla' }).click();
+    await goMore(page);
     await page.setInputFiles('#import-file', file);
     await page.locator('dialog[open]').getByRole('button', { name: 'Yükle' }).click();
     await expect(page.locator('#backup-status')).toContainText('2 kart yüklendi');
@@ -1180,12 +1120,12 @@ test.describe('bağlantılar ve zincirleme kart', () => {
   });
 });
 
-test.describe('biten kartı ve kapsül başlığını düzenleme', () => {
+test.describe('biten kartı düzenleme', () => {
   async function finishOne(page, title = 'Bitecek kart') {
     await open(page);
     await clearSamples(page);
     await addCard(page, { title });
-    await page.locator('#card-list > li', { hasText: title }).getByRole('button', { name: 'Yaptım' }).click();
+    await page.locator('#card-list > li', { hasText: title }).getByRole('button', { name: 'Bitirdim' }).click();
     const d = page.locator('dialog[open]');
     await d.locator('textarea').fill('Eski çıktı');
     await d.getByLabel('Tekrar hatırlat').check();
@@ -1196,7 +1136,7 @@ test.describe('biten kartı ve kapsül başlığını düzenleme', () => {
   test('biten kart düzenlenir; bitirme zamanı ve tekrar döngüsü korunur', async ({ page }) => {
     await finishOne(page);
     const before = (await readCards(page))[0];
-    await page.locator('#timeline > li', { hasText: 'Bitecek kart' }).getByRole('button', { name: 'Düzenle' }).click();
+    await edit(page.locator('#timeline > li', { hasText: 'Bitecek kart' }));
     const d = page.locator('dialog[open]');
     await d.getByLabel('Başlık').fill('Düzeltilmiş başlık');
     await d.getByLabel('Bundan ne çıktı?').fill('Yeni çıktı');
@@ -1212,7 +1152,7 @@ test.describe('biten kartı ve kapsül başlığını düzenleme', () => {
 
   test('boş "ne çıktı" kaydedilmez, hata yazılır', async ({ page }) => {
     await finishOne(page);
-    await page.locator('#timeline > li', { hasText: 'Bitecek kart' }).getByRole('button', { name: 'Düzenle' }).click();
+    await edit(page.locator('#timeline > li', { hasText: 'Bitecek kart' }));
     const d = page.locator('dialog[open]');
     await d.getByLabel('Bundan ne çıktı?').fill('   ');
     await d.getByRole('button', { name: 'Kaydet' }).click();
@@ -1225,119 +1165,13 @@ test.describe('biten kartı ve kapsül başlığını düzenleme', () => {
     await open(page);
     const review = page.locator('#card-list > li.review').first();
     await expect(review).toBeVisible();
-    await review.getByRole('button', { name: 'Düzenle' }).click();
+    await edit(review);
     const d = page.locator('dialog[open]');
     await d.getByLabel('Başlık').fill('Tekrar başlığı düzeltildi');
     await d.getByRole('button', { name: 'Kaydet' }).click();
     await expect(page.locator('#card-list > li.review', { hasText: 'Tekrar başlığı düzeltildi' })).toBeVisible();
   });
 
-  test('kilitli kapsülün başlığı düzeltilir; içerik ekrana gelmez', async ({ page }) => {
-    await open(page);
-    const capsule = page.locator('#capsules > li');
-    await capsule.getByRole('button', { name: 'Başlığı düzenle' }).click();
-    const d = page.locator('dialog[open]');
-    await expect(d.getByLabel('Başlık')).not.toHaveValue('');
-    await d.getByLabel('Başlık').fill('Yeni kapsül başlığı');
-    await d.getByRole('button', { name: 'Kaydet' }).click();
-    await expect(page.locator('#capsules > li')).toContainText('Yeni kapsül başlığı');
-    expect(await page.locator('body').innerText()).not.toContain('Bu dönem her hafta');
-    const card = (await readCards(page)).find((c) => c.title === 'Yeni kapsül başlığı');
-    expect(card.unlockAt).toBeTruthy();
-    expect(card.sample).toBe(false);
-  });
-});
-
-test.describe('bilgi haritası', () => {
-  async function linked(page) {
-    await openHome(page);
-    await page.evaluate(() => {
-      const now = Date.now();
-      const mk = (id, title, space, links = []) => ({ id, title, reason: `${title} sebebi`, space, links, createdAt: now, touchedAt: now, due: PV.today(now, 3) });
-      localStorage.setItem('pocketvault.v2', JSON.stringify({ version: 2, cards: [
-        mk('a', 'Türev', 'Ders', ['b']), mk('b', 'İntegral', 'Ders', ['c']), mk('c', 'Alan hesabı', 'Proje'),
-        mk('x', 'Ağ güvenliği', 'Siber', ['y']), mk('y', 'Güvenlik duvarı', 'Siber'), mk('solo', 'Yalnız kart', 'Kişisel'),
-      ] }));
-      localStorage.setItem('pocketvault.seeded', '1');
-    });
-    await page.reload();
-  }
-
-  test('bağlantı yokken ana sayfa ve harita boş durumu yol gösterir', async ({ page }) => {
-    await openHome(page);
-    await expect(page.locator('#home-map-note')).toContainText('birbirine bağlayınca');
-    await goMore(page);
-    await page.getByRole('button', { name: 'Haritayı aç' }).click();
-    await expect(page.locator('#map-view')).toBeVisible();
-    await expect(page.locator('#map-lead')).toContainText('Henüz bağlı kart yok');
-    await expect(page.locator('#map-svg')).toBeHidden();
-    await page.getByRole('button', { name: 'Ana sayfaya dön' }).click();
-    await expect(page.locator('#home-view')).toBeVisible();
-  });
-
-  test('bağlı kartlar düğüm olur; bağlantısız kart haritada yok; gruplar listelenir', async ({ page }) => {
-    await linked(page);
-    await expect(page.locator('#home-map-note')).toHaveText('5 kart 2 grupta birbirine bağlı.');
-    await goMore(page);
-    await page.getByRole('button', { name: 'Haritayı aç' }).click();
-    await expect(page.locator('#map-svg .node')).toHaveCount(5);
-    await expect(page.locator('#map-svg .edge')).toHaveCount(3);
-    await expect(page.locator('#map-svg')).not.toContainText('Yalnız kart');
-    await expect(page.locator('#map-groups > li')).toHaveCount(2);
-    await expect(page.locator('#map-groups > li').first()).toContainText('Grup 1 · 3 kart');
-    await expect(page.locator('#map-svg .node[data-space="Siber"]')).toHaveCount(2);
-    await expect(page.locator('#map-svg .node[data-space="Siber"]').first()).toHaveAttribute('data-color', 'purple');
-  });
-
-  test('düğüme dokununca ayrıntı ve komşular görünür; "Kartı aç" kartı gösterir', async ({ page }) => {
-    await linked(page);
-    await goMore(page);
-    await page.getByRole('button', { name: 'Haritayı aç' }).click();
-    await page.locator('#map-svg .node[data-id="b"]').dispatchEvent('click');
-    const detail = page.locator('#map-detail');
-    await expect(detail).toBeVisible();
-    await expect(detail).toContainText('İntegral');
-    await expect(detail).toContainText('Neden: İntegral sebebi');
-    await expect(detail.locator('.link-chip')).toHaveCount(2);                  // Türev ve Alan hesabı
-    await expect(page.locator('#map-svg .node.dim')).toHaveCount(2);            // başka gruptaki iki kart soluk
-    await detail.getByRole('button', { name: 'Kartı aç' }).click();
-    await expect(page.locator('#card-list > li.flash')).toContainText('İntegral');
-  });
-
-  test('klavye: düğüme Enter ile seçilir', async ({ page }) => {
-    await linked(page);
-    await goMore(page);
-    await page.getByRole('button', { name: 'Haritayı aç' }).click();
-    await page.locator('#map-svg .node[data-id="x"]').focus();
-    await page.keyboard.press('Enter');
-    await expect(page.locator('#map-detail')).toContainText('Ağ güvenliği');
-  });
-
-  test('kilitli kapsülün başlığı haritada olabilir ama sebebi gösterilmez', async ({ page }) => {
-    await linked(page);
-    await page.evaluate(() => {
-      const raw = JSON.parse(localStorage.getItem('pocketvault.v2'));
-      const a = raw.cards.find((c) => c.id === 'a');
-      a.unlockAt = PV.today(Date.now(), 9);
-      a.reason = 'GİZLİ-SEBEP';
-      localStorage.setItem('pocketvault.v2', JSON.stringify(raw));
-    });
-    await page.reload();
-    await goMore(page);
-    await page.getByRole('button', { name: 'Haritayı aç' }).click();
-    await page.locator('#map-svg .node[data-id="a"]').dispatchEvent('click');
-    await expect(page.locator('#map-detail')).toContainText('Kilitli kapsül');
-    expect(await page.locator('body').innerText()).not.toContain('GİZLİ-SEBEP');
-  });
-
-  test('dar ekranda harita ekranı sayfayı taşırmaz', async ({ page }) => {
-    await page.setViewportSize({ width: 360, height: 740 });
-    await linked(page);
-    await goMore(page);
-    await page.getByRole('button', { name: 'Haritayı aç' }).click();
-    await expect(page.locator('#map-svg .node')).toHaveCount(5);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  });
 });
 
 test.describe('küçük düzeltmeler', () => {
@@ -1358,7 +1192,7 @@ test.describe('küçük düzeltmeler', () => {
     await open(page);
     const meta = page.locator('#card-list > li .meta').first();
     await expect(meta.locator('.part').first()).toBeVisible();
-    await expect(page.locator('#card-list > li', { hasText: 'OWASP' })).toContainText('Siber · 20 dk');
+    await expect(page.locator('#resume-list > li', { hasText: 'OWASP' })).toContainText('Siber · Yarın');
   });
 });
 
@@ -1370,7 +1204,7 @@ test.describe('geri bildirim formu', () => {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true }) });
     });
     await openHome(page);
-    await page.getByRole('button', { name: 'Daha fazla' }).click();
+    await goMore(page);
     await expect(page.getByRole('heading', { name: 'Saklıca nedir?' })).toBeVisible();
 
     const form = page.locator('#message-form');
@@ -1391,7 +1225,7 @@ test.describe('geri bildirim formu', () => {
   test('gönderilemezse hata mesajı görünür ve yazılanlar silinmez', async ({ page }) => {
     await page.route('https://api.web3forms.com/submit', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: false, message: 'hata' }) }));
     await openHome(page);
-    await page.getByRole('button', { name: 'Daha fazla' }).click();
+    await goMore(page);
     const form = page.locator('#message-form');
     await form.getByLabel('Neyi değiştirirdin?').fill('Renkleri');
     await form.getByRole('button', { name: 'Gönder' }).click();

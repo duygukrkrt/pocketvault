@@ -1,5 +1,21 @@
 # Değişiklik günlüğü
 
+## 3.0.0
+**Düzeltme**
+- Dönüş tarihi 10 günden ileride olan kartlar, günü gelmeden Tozlu Raf'a ya da arşive düşüyordu ve o gün ana sayfada çıkmıyordu. Sayaç artık dönüş gününden sonra başlıyor. Erken arşivlenen kartlar açılışta geri geliyor.
+
+**Kaldırılanlar**
+- Ruh hali, süre, zaman kapsülü, bilgi haritası ve hafıza raporu. Eski kartlar ve yedekler çalışır: kapsüller, açılacakları gün dönen normal karta çevrilir.
+- "Baktım" düğmesi, ana sayfadaki sayaçlar ve hafta şeridi.
+
+**Sadeleşenler**
+- Ana sayfa bugünün kartlarıyla başlar.
+- Kartta başlık, neden ve tarih görünür; gerisi başlığa dokununca açılır. "Düzenle" ve "Sil" ⋯ menüsünde.
+- Yeni kart formunda link/not ve "Ne zaman döneceksin?" (yarın, 3 gün, 1 hafta, tarih seç) öne alındı.
+- Kartlar ekranında yarım kalan kart iki kez görünmez, süzgeçler alan ve sıralamaya indi.
+- "Daha fazla" ekranı "Ayarlar" oldu, bölümler açılır kapanır.
+- Birim testleri 78, tarayıcı testleri 74.
+
 ## 2.7.4
 - Başlıklar dengeli kırılıyor, paragraf sonunda tek kelime kalmıyor.
 - Tozlu Raf, Arşiv ve harita ayrıntısı iç içe kutu olmaktan çıktı.

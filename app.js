@@ -13,7 +13,8 @@
   // Web3Forms anahtarı herkese açık olacak şekilde tasarlanmıştır, repoda durabilir.
   const WEB3FORMS_KEY = '1ca06e03-0379-4da6-ab5d-3c382188f2dd';
 
-  const { ENERGIES, INTERVALS } = PV;
+  const { INTERVALS } = PV;
+  const HOME_LIMIT = 5;   // ana sayfada en fazla bu kadar kart görünür
   const $ = (selector) => document.querySelector(selector);
   const form = $('#add-form');
   const dialog = $('#dialog');
@@ -27,6 +28,7 @@
   let needsSave = false;
   let selecting = false;   // toplu seçim modu
   const selected = new Set();
+  const expanded = new Set();   // ayrıntısı açık kartlar; yeniden çizimde açık kalsınlar
   let spaces = PV.defaultSpaces();   // kullanıcının alanları: ad, renk, simge
   let cards = load();
   if (needsSave) save();
@@ -270,22 +272,30 @@
     return li;
   }
 
-  function ageText(card, now) {
-    const days = PV.daysUntouched(card, now);
-    return days === 0 ? 'bugün açıldı' : `${days} gündür bekliyor`;
+  const waitText = (card, now) => {
+    const days = PV.dayDiff(card.touchedAt, now);
+    return days === 0 ? 'bugün açıldı' : `${days} gündür açılmadı`;
+  };
+
+  function dueText(card, now) {
+    const days = PV.dayDiff(now, PV.dateKeyToMs(card.due));
+    if (days < 0) return `${-days} gün gecikti`;
+    if (days === 0) return 'Bugün';
+    return days === 1 ? 'Yarın' : fmtDate(card.due);
   }
 
-  function metaLine(card, now) {
-    const li = el('p', '', 'meta');
-    const parts = [card.space, `${card.minutes} dk`];
-    if (card.energy) parts.push(ENERGIES[card.energy]);
-    parts.push(ageText(card, now));
-    // Her parça bölünmez; satır yalnızca parçalar arasında kırılır, "·" önceki parçada kalır
-    parts.forEach((part, i) => {
-      if (i) li.append(' ');
-      li.append(el('span', i < parts.length - 1 ? `${part} ·` : part, 'part'));
+  // Kartın tek ayrıntı satırı: alan · tarih, varsa sınava kalan gün. Parçalar bölünmez.
+  function metaLine(card, parts, now) {
+    const line = el('p', '', 'meta');
+    [card.space, ...parts].forEach((part, i, all) => {
+      if (i) line.append(' ');
+      line.append(el('span', i < all.length - 1 ? `${part} ·` : part, 'part'));
     });
-    return li;
+    const left = PV.isActive(card) ? PV.daysToExam(card, now) : null;
+    if (left !== null) {
+      line.append(' ', el('span', left === 0 ? 'Sınav bugün' : `Sınava ${left} gün`, left <= 3 ? 'chip exam urgent' : 'chip exam'));
+    }
+    return line;
   }
 
   function bodyNode(card) {
@@ -306,11 +316,6 @@
     return card.body ? el('p', card.body, 'body') : null;
   }
 
-  function dueNode(card, now) {
-    const isDue = card.due <= PV.today(now);
-    return el('p', isDue ? 'Dönüş günü geldi' : `Dönüş: ${fmtDate(card.due)}`, isDue ? 'due' : 'meta');
-  }
-
   function searchTag(tag) {
     showView('cards');
     $('#search').value = `#${tag}`;
@@ -318,16 +323,11 @@
     window.scrollTo({ top: 0 });
   }
 
-  // Sınava kalan gün ve etiketler. Etikete tıklayınca o etiketle arama yapılır.
-  function badgesNode(card, now) {
-    const left = PV.isActive(card) ? PV.daysToExam(card, now) : null;
-    const tags = card.tags || [];
-    if (left === null && !tags.length) return null;
+  // Etikete tıklayınca o etiketle arama yapılır.
+  function tagsNode(card) {
+    if (!card.tags.length) return null;
     const row = el('p', '', 'badges');
-    if (left !== null) {
-      row.append(el('span', left === 0 ? 'Sınav bugün' : `Sınava ${left} gün`, left <= 3 ? 'chip exam urgent' : 'chip exam'));
-    }
-    for (const tag of tags) row.append(button(`#${tag}`, () => searchTag(tag), 'tag'));
+    for (const tag of card.tags) row.append(button(`#${tag}`, () => searchTag(tag), 'tag'));
     return row;
   }
 
@@ -344,58 +344,78 @@
     return box;
   }
 
+  // Kartın yüzünde yalnızca başlık, neden ve tarih durur; gerisi başlığa dokununca açılır.
+  function addFace(li, card, face, details) {
+    const extra = details.filter(Boolean);
+    const heading = el('h2');
+    const head = el('div', '', 'card-head');
+    head.append(heading, ...face);
+    li.append(head);
+    if (!extra.length || selecting) { heading.textContent = card.title; return; }
+
+    const box = el('div', '', 'card-details');
+    box.id = `ayrinti-${card.id}`;
+    box.append(...extra);
+    const toggle = button(card.title, () => {
+      if (expanded.has(card.id)) expanded.delete(card.id); else expanded.add(card.id);
+      paint();
+    }, 'card-toggle');
+    toggle.setAttribute('aria-controls', box.id);
+    const paint = () => {
+      toggle.setAttribute('aria-expanded', String(expanded.has(card.id)));
+      box.hidden = !expanded.has(card.id);
+    };
+    paint();
+    heading.append(toggle);
+    li.append(box);
+  }
+
+  // Seyrek kullanılan işlemler "⋯" menüsünde durur.
+  function moreMenu(card, onEdit) {
+    const menu = el('details', '', 'menu');
+    const summary = el('summary', '⋯');
+    summary.setAttribute('aria-label', `Diğer işlemler: ${card.title}`);
+    const list = el('div', '', 'menu-list');
+    const item = (text, action) => button(text, () => { menu.open = false; action(); });
+    if (onEdit) list.append(item('Düzenle', onEdit));
+    list.append(item('Sil', () => removeCard(card)));
+    menu.append(summary, list);
+    return menu;
+  }
+
   function cardNode(card, now) {
-    if (PV.isOpen(card) && PV.isLocked(card, now)) return capsuleNode(card, now);
     if (PV.isReview(card)) return reviewNode(card, now);
 
     const li = baseNode(card, now);
     if (card.archived) li.classList.add('archived');
-    li.append(el('h2', card.title), el('p', `Neden: ${card.reason}`));
-    const body = bodyNode(card);
-    if (body) li.append(body);
-    const progress = progressNode(card);
-    if (progress) li.append(progress);
-    const related = relatedNode(card);
-    if (related) li.append(related);
-    const badges = badgesNode(card, now);
-    if (badges) li.append(badges);
-    li.append(metaLine(card, now), dueNode(card, now));
-    if (card.fileName) li.append(el('p', `Belge: ${card.fileName}`, 'meta'));
+    if (card.due <= PV.today(now)) li.classList.add('is-due');
+    addFace(li, card, [el('p', card.reason, 'reason'), metaLine(card, [dueText(card, now)], now)],
+      [bodyNode(card), progressNode(card), card.fileName ? fileNode(card) : null, tagsNode(card), relatedNode(card)]);
 
     const actions = el('div', '', 'actions');
     if (card.archived) {
       actions.append(button('Geri al', () => { PV.restore(card); update(); }, 'primary'));
-    } else if (PV.isDusty(card, now)) {
-      actions.append(button('İncele', () => { PV.touch(card); update(); }, 'primary'));
     } else {
-      actions.append(button('Baktım', () => { PV.touch(card); update(); }));
+      if (PV.isDusty(card, now)) actions.append(button('İncele', () => { PV.touch(card); update(); }, 'primary'));
+      actions.append(button('Bitirdim', () => finish(card), !PV.isDusty(card, now) && card.due <= PV.today(now) ? 'primary' : ''));
+      if (!PV.isDusty(card, now) && PV.canSnooze(card, now)) {
+        actions.append(button('Ertele', () => {
+          PV.snooze(card);
+          update();
+          const left = PV.MAX_SNOOZE - card.snoozes;
+          toast(left ? `Yarına ertelendi. ${left} erteleme hakkın kaldı.` : 'Yarına ertelendi. Bu son erteleme hakkındı.');
+        }, 'ghost'));
+      }
     }
-    if (card.fileName && !card.archived) {
-      actions.append(button('Belgeyi aç', () => { PV.touch(card); update(); openFile(card); }));
-    }
-    if (!card.archived) actions.append(button('Yaptım', () => finish(card)));
-    if (PV.canSnooze(card, now)) {
-      actions.append(button(`1 gün ertele (${PV.MAX_SNOOZE - card.snoozes} hak)`, () => { PV.snooze(card); update(); }));
-    }
-    if (PV.canEdit(card, now)) actions.append(button('Düzenle', () => { showView('cards'); showForm(true, card); }, 'ghost'));
-    actions.append(button('Sil', () => removeCard(card), 'ghost'));
+    actions.append(moreMenu(card, PV.canEdit(card) ? () => { showView('cards'); showForm(true, card); } : null));
     li.append(actions);
     return li;
   }
 
-  // ZAMAN KAPSÜLÜ: içerik yerine gri çubuklar çizilir; gerçek metin DOM'a hiç konmaz.
-  function capsuleNode(card, now) {
-    const li = tagSpace(el('li', '', 'card capsule'), card.space);
-    li.dataset.id = card.id;
-    const days = PV.dayDiff(now, PV.dateKeyToMs(card.unlockAt));
-    li.append(el('h2', card.title));
-    li.append(el('p', `Kilitli · ${fmtDate(card.unlockAt)} tarihinde açılır (${days === 1 ? 'yarın' : `${days} gün sonra`})`, 'lock'));
-    const bars = el('div', '', 'skeleton');
-    bars.setAttribute('aria-hidden', 'true');
-    bars.append(el('span'), el('span'), el('span'));
-    li.append(bars, el('p', `${card.space} · ${card.minutes} dk`, 'meta'));
-    li.append(actionRow(button('Başlığı düzenle', () => renameCapsule(card), 'ghost'), button('Sil', () => removeCard(card), 'ghost')));
-    return li;
+  function fileNode(card) {
+    const row = el('p', `Belge: ${card.fileName} `, 'file-row');
+    if (!card.archived) row.append(button('Belgeyi aç', () => { PV.touch(card); update(); openFile(card); }, 'small'));
+    return row;
   }
 
   // TEKRAR KARTI: önce kullanıcı kendi hatırlamaya çalışır, sonra cevabı görür (aktif hatırlama).
@@ -403,49 +423,38 @@
     const li = baseNode(card, now);
     li.classList.add('review');
     const due = card.due <= PV.today(now);
-    li.append(el('p', `Tekrar ${card.step + 1}/${INTERVALS.length}`, 'kicker'), el('h2', card.title));
-    li.append(el('p', `Neden: ${card.reason}`));
-    const related = relatedNode(card);
-    if (related) li.append(related);
-
-    const badges = badgesNode(card, now);
-    if (badges) li.append(badges);
+    li.append(el('p', `Tekrar ${card.step + 1}/${INTERVALS.length}`, 'kicker'));
+    addFace(li, card, [el('p', card.reason, 'reason'), metaLine(card, [dueText(card, now)], now)],
+      [tagsNode(card), relatedNode(card)]);
     const actions = el('div', '', 'actions');
-    if (!due) {
-      li.append(el('p', `Sonraki tekrar: ${fmtDate(card.due)}`, 'meta'));
-    } else {
+    if (due) {
       const recall = el('div', '', 'recall');
       recall.append(el('p', 'Önce hatırlamaya çalış.', 'prompt'));
-      const reveal = button('Cevabı göster', () => {
+      actions.append(button('Cevabı göster', () => {
         recall.replaceChildren(el('blockquote', card.outcome, 'quote'), el('p', 'Hatırladın mı?', 'prompt'));
         actions.replaceChildren(
           button('Hatırladım', () => { PV.reviewCard(card, true); update(); toast(card.mastered ? 'Bu kartta ustalaştın.' : `Sıradaki tekrar: ${fmtDate(card.due)}`); }, 'primary'),
           button('Unuttum', () => { PV.reviewCard(card, false); update(); toast('Yarın yeniden sorulacak.'); }),
         );
-      }, 'primary');
-      actions.append(reveal);
+      }, 'primary'));
       li.append(recall);
     }
-    actions.append(button('Düzenle', () => editFinishedCard(card), 'ghost'), button('Sil', () => removeCard(card), 'ghost'));
-    li.append(metaLine(card, now), actions);
+    actions.append(moreMenu(card, () => editFinishedCard(card)));
+    li.append(actions);
     return li;
   }
 
   function doneNode(card) {
     const li = tagSpace(el('li', '', 'card done'), card.space);
     li.dataset.id = card.id;
-    li.append(el('p', `${new Date(card.doneAt).toLocaleDateString('tr-TR')} · bitti`, 'kicker'));
-    li.append(el('h2', card.title), el('p', card.outcome, 'body'));
-    const related = relatedNode(card);
-    if (related) li.append(related);
-    const tagRow = badgesNode(card, Date.now());
-    if (tagRow) li.append(tagRow);
-    if (card.repeat) {
-      li.append(el('p', card.mastered
-        ? `Ustalaştın · ${INTERVALS.length}/${INTERVALS.length} tekrar`
-        : `Tekrar ${card.step}/${INTERVALS.length} · sonraki: ${fmtDate(card.due)}`, 'meta'));
-    }
-    li.append(actionRow(button('Düzenle', () => editFinishedCard(card), 'ghost'), button('Sil', () => removeCard(card), 'ghost')));
+    const repeat = !card.repeat ? null : el('p', card.mastered
+      ? `Ustalaştın · ${INTERVALS.length}/${INTERVALS.length} tekrar`
+      : `Tekrar ${card.step}/${INTERVALS.length} · sonraki: ${fmtDate(card.due)}`, 'meta');
+    addFace(li, card, [el('p', card.outcome, 'body'), metaLine(card, [new Date(card.doneAt).toLocaleDateString('tr-TR')], Date.now())],
+      [el('p', `Neden: ${card.reason}`), bodyNode(card), repeat, tagsNode(card), relatedNode(card)]);
+    const menu = moreMenu(card, () => editFinishedCard(card));
+    menu.classList.add('corner');
+    li.append(menu);
     return li;
   }
 
@@ -463,7 +472,7 @@
       li.classList.toggle('picked', box.checked);
       updateBulkBar();
     });
-    li.addEventListener('click', (event) => { if (!event.target.closest('a, button, input')) box.click(); });
+    li.addEventListener('click', (event) => { if (!event.target.closest('a, button, input, summary')) box.click(); });
     li.prepend(box);
   }
 
@@ -527,64 +536,11 @@
 
   /* ---------- Ekranlar ---------- */
 
-  function renderSummary(now) {
-    const s = PV.summary(cards, now);
-    const title = s.due
-      ? `${s.due} kart bekliyor${s.reviewsDue ? ` · ${s.reviewsDue} tekrar` : ''}`
-      : 'Bekleyen kart yok';
-    $('#summary-title').textContent = title;
-    $('#summary-note').textContent = `Son 7 gün: ${s.doneRecently} kart bitti, ${s.waiting} kart bekliyor.`;
-    $('#ring').style.setProperty('--percent', `${s.percent}%`);
-    $('#ring').setAttribute('aria-label', `Son 7 gündeki ilerleme yüzde ${s.percent}`);
-    $('#ring span').textContent = `%${s.percent}`;
-
-    const exam = PV.nextExam(cards, now);
-    $('#exam-note').hidden = !exam;
-    if (exam) {
-      $('#exam-note').textContent = `${exam.days === 0 ? 'Sınav bugün' : `Sınava ${exam.days} gün kaldı`} · ${exam.count} kart bağlı`;
-    }
-  }
-
   // HAFTALIK ÖZET: son 7 günün sayıları, kullanıcının kendi kartlarından hesaplanır
-  // KİŞİSEL HAFIZA RAPORU: yalnızca bu tarayıcıdaki kartlardan hesaplanır, hiçbir yere gönderilmez
-  let memoryReport = null;
-
-  function renderMemory(now) {
-    const r = PV.memoryReport(cards, now);
-    memoryReport = r;
-    $('#memory-lead').textContent = r.enough
-      ? 'Bitirdiğin kartlardan ve tekrar sonuçlarından hesaplandı. Hiçbir yere gönderilmez.'
-      : `Rapor için ${r.events} / ${r.needed} işlem gerekli. Biten kart ve tekrar sayılır, örnek kartlar sayılmaz.`;
-    $('#memory-insights').replaceChildren(...r.insights.map((line) => el('li', line)));
-    $('#memory-spaces').hidden = !r.enough || !r.bySpace.length;
-    $('#memory-actions').hidden = !r.enough;
-    $('#memory-bars').replaceChildren(...r.bySpace.map((s) => {
-      const li = tagSpace(el('li', '', 'bar-row'), s.space);
-      const track = el('span', '', 'track');
-      const fill = el('i');
-      fill.style.setProperty('--w', `${s.rate === null ? 0 : s.rate}%`);
-      track.append(fill);
-      track.setAttribute('aria-hidden', 'true');
-      li.append(el('span', s.space, 'label'), track,
-        el('span', s.rate === null ? 'veri az' : `%${s.rate}`, 'value'));
-      li.setAttribute('aria-label', s.rate === null
-        ? `${s.space}: henüz yeterli tekrar yok`
-        : `${s.space}: %${s.rate} hatırlama, ${s.reviews} tekrar`);
-      return li;
-    }));
-  }
-
-  $('#memory-copy').addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText(PV.memoryReportMarkdown(memoryReport, Date.now()));
-      $('#memory-status').textContent = 'Rapor kopyalandı (Markdown). İstediğin yere yapıştırabilirsin.';
-    } catch {
-      $('#memory-status').textContent = 'Kopyalanamadı. Tarayıcı panoya erişimi engelliyor olabilir.';
-    }
-  });
-
   function renderReport(now) {
     const r = PV.weeklyReport(cards, now);
+    $('#report').hidden = !r.hasData;
+    if (!r.hasData) return;
     const tiles = [
       [String(r.finished), 'kart bitti'],
       [r.rate === null ? '–' : `%${r.rate}`, 'hatırlama'],
@@ -597,36 +553,12 @@
       return li;
     }));
     const notes = [];
-    if (r.hasData) {
-      const diff = r.finished - r.prevFinished;
-      if (r.finished || r.prevFinished) notes.push(`Geçen haftaya göre ${diff > 0 ? '+' : ''}${diff} bitirilen kart.`);
-      if (r.reviews) notes.push(`${r.reviews} tekrarın ${r.remembered} tanesini hatırladın.`);
-      if (r.worstSpace) notes.push(`En çok unuttuğun alan: ${r.worstSpace} (${r.worstCount} kez).`);
-      if (r.mastered) notes.push(`${r.mastered} kartta ustalaştın.`);
-    }
-    $('#report-note').textContent = r.hasData ? notes.join(' ') : 'Bu hafta veri yok.';
-  }
-
-  // Önümüzdeki 7 gün: kartlar ekranındaki ve ana sayfadaki şerit aynı veriyi gösterir.
-  function renderWeek(now) {
-    const days = PV.weekStrip(cards, now);
-    for (const target of ['#week', '#home-week']) {
-      $(target).replaceChildren(...days.map((day, i) => {
-        const li = el('li', '', i === 0 ? 'now' : '');
-        const name = new Date(PV.dateKeyToMs(day.date)).toLocaleDateString('tr-TR', { weekday: 'short' });
-        li.append(el('span', name), el('strong', day.date.slice(8)), el('small', day.count ? String(day.count) : '–'));
-        li.setAttribute('aria-label', `${fmtDate(day.date)}: ${day.count} kart`);
-        return li;
-      }));
-    }
-    const r = PV.weeklyReport(cards, now);
-    const parts = [];
-    if (r.finished) parts.push(`${r.finished} kart bitirdin`);
-    if (r.rate !== null) parts.push(`tekrarların %${r.rate}'ini hatırladın`);
-    if (r.added) parts.push(`${r.added} kart ekledin`);
-    $('#home-week-note').textContent = parts.length
-      ? `Son 7 günde ${parts.join(', ')}.`
-      : 'Son 7 günde kayıt yok.';
+    const diff = r.finished - r.prevFinished;
+    if (r.finished || r.prevFinished) notes.push(`Geçen haftaya göre ${diff > 0 ? '+' : ''}${diff} bitirilen kart.`);
+    if (r.reviews) notes.push(`${r.reviews} tekrarın ${r.remembered} tanesini hatırladın.`);
+    if (r.worstSpace) notes.push(`En çok unuttuğun alan: ${r.worstSpace} (${r.worstCount} kez).`);
+    if (r.mastered) notes.push(`${r.mastered} kartta ustalaştın.`);
+    $('#report-note').textContent = notes.join(' ');
   }
 
   // ALANLAR: kutuya basınca o alan filtrelenir, tekrar basınca filtre kalkar
@@ -659,25 +591,22 @@
     const now = Date.now();
     if (PV.archiveStale(cards, now)) save();
 
-    const limit = Number($('#time-filter').value) || Infinity;
-    const energy = $('#energy-filter').value;
     const query = $('#search').value.trim();
-    const g = PV.groups(cards, { space: activeSpace, minutes: limit, energy, now });
+    const g = PV.groups(cards, { space: activeSpace, now });
 
     $('#sample-banner').hidden = !cards.some((c) => c.sample);
-    renderSummary(now);
-    renderWeek(now);
     renderSpaces(now);
     renderSpaceManager();
-    renderHome(now, g);
+    renderHome(now);
     renderReport(now);
-    renderMemory(now);
-    renderMapNote();
-    if (view === 'map') renderMap(now);
     for (const id of selected) if (!cards.some((c) => c.id === id)) selected.delete(id);
     $('#cards-view').classList.toggle('searching', Boolean(query));
     $('#cards-view').classList.toggle('selecting', selecting);
     updateBulkBar();
+
+    // NEREDE KALMIŞTIM?: notu olan kartlar önerilen sırada üstte ayrı durur, altta tekrar edilmez
+    const resume = query || $('#sort-order').value ? [] : PV.resumeList(g.list);
+    fill('#resume-list', '#resume', resume, now);
 
     if (query) {
       const found = PV.search(cards, query, now);
@@ -686,17 +615,16 @@
       $('#empty').textContent = found.length ? '' : 'Sonuç yok.';
     } else {
       $('#list-title').textContent = 'Sıradakiler';
-      $('#card-list').replaceChildren(...sortedList(g.list).map((c) => nodeFor(c, now)));
-      const hasAnything = cards.length > 0;
+      $('#card-list').replaceChildren(...sortedList(g.list.filter((c) => !resume.includes(c))).map((c) => nodeFor(c, now)));
       $('#empty').textContent = g.list.length ? ''
-        : !hasAnything ? 'Henüz kart yok.'
-        : g.dusty.length && !activeSpace && !limit && !energy ? 'Sıradaki kart yok. Tozlu Raf’a bak.'
-        : 'Bu filtreye uyan kart yok.';
+        : !cards.length ? 'Henüz kart yok.'
+        : activeSpace ? 'Bu alanda bekleyen kart yok.'
+        : g.dusty.length ? 'Sıradaki kart yok. Tozlu Raf’a bak.'
+        : 'Sıradaki kart yok.';
     }
 
     $('#empty-art').hidden = cards.length > 0;
 
-    fill('#capsules', '#capsule-section', g.capsules, now);
     fill('#dusty', '#dusty-section', g.dusty, now);
     $('#dusty-count').textContent = g.dusty.length ? `(${g.dusty.length})` : '';
     fill('#archive', '#archive-section', g.archived, now);
@@ -710,28 +638,6 @@
   /* ---------- Ana sayfa ---------- */
 
   // BUGÜNÜN KEŞFİ: unutulmaya yüz tutmuş bir kart; seçim günün tarihine bağlı, yenilemeyle değişmez.
-  // NEREDE KALMIŞTIM?: notu olan kartlar; dokununca düzenleme formu "Sıradaki adım" alanında açılır
-  function renderResume(now) {
-    const items = PV.resumeList(cards, now);
-    const anyOpen = cards.some((c) => PV.isOpen(c) && !PV.isLocked(c, now));
-    $('#resume').hidden = !items.length && !anyOpen;
-    $('#resume-hint').hidden = items.length > 0;
-    $('#resume-list').replaceChildren(...items.map((card) => {
-      const li = tagSpace(el('li', '', 'resume-item'), card.space);
-      li.append(el('h3', card.title));
-      const progress = progressNode(card);
-      if (progress) li.append(progress);
-      li.append(el('p', `${card.space} · ${ageText(card, now)}`, 'meta'));
-      li.append(actionRow(button('Durumu güncelle', () => {
-        showView('cards');
-        showForm(true, card);
-        $('#more-fields').open = true;
-        form.elements.nextStep.focus();
-      }, 'primary small')));
-      return li;
-    }));
-  }
-
   function renderDiscover(now) {
     const pick = PV.discover(cards, now, discoverSkip);
     $('#discover').hidden = !pick;
@@ -752,7 +658,7 @@
       actions.replaceChildren(button('Bitirdiklerime git', () => showView('timeline')), moreButton(pick.total));
       return;
     }
-    body.append(el('p', `Neden: ${card.reason}`), el('span', ageText(card, now), 'chip'));
+    body.append(el('p', card.reason), el('span', waitText(card, now), 'chip'));
     actions.replaceChildren(kind === 'archived'
       ? button('Geri al', () => { PV.restore(card); update(); }, 'primary')
       : button('İncele', () => { PV.touch(card); update(); }, 'primary'), moreButton(pick.total));
@@ -765,50 +671,27 @@
     return b;
   }
 
-  function renderHome(now, g) {
-    const s = PV.summary(cards, now);
-    $('#home-date').textContent = new Date(now).toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' });
+  function renderHome(now) {
+    const due = PV.dueList(cards, now);
     const exam = PV.nextExam(cards, now);
     const examLine = exam ? ` · ${exam.days === 0 ? 'Sınav bugün' : `Sınava ${exam.days} gün`}` : '';
-    $('#home-lead').textContent = (s.due
-      ? `${s.due} kart bekliyor${s.reviewsDue ? ` · ${s.reviewsDue} tekrar` : ''}`
-      : cards.length ? 'Bekleyen kart yok' : 'Henüz kart yok') + examLine;
+    $('#home-date').textContent = new Date(now).toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' });
+    $('#home-lead').textContent = (due.length ? `${due.length} kart bekliyor` : cards.length ? 'Bekleyen kart yok' : 'Henüz kart yok') + examLine;
 
-    const figures = [
-      [cards.filter(PV.isActive).length, 'Rafta'],
-      [s.due, 'Bugün'],
-      [PV.doneList(cards).length, 'Tamamlanan'],
-    ];
-    $('#home-figures').replaceChildren(...figures.map(([value, label]) => {
-      const li = el('li');
-      li.append(el('strong', String(value)), el('span', label));
-      return li;
-    }));
-
-    $('#home-spaces').replaceChildren(...spaces.map(({ name }) => {
-      const count = cards.filter((c) => c.space === name && PV.isActive(c)).length;
-      const row = button('', () => { activeSpace = name; showView('cards'); render(); }, 'space-row');
-      tagSpace(row, name);
-      row.append(el('span', name, 'name'), el('span', `${count} kart`, 'count'));
-      return row;
-    }).map((row) => { const li = el('li'); li.append(row); return li; }));
-
-    renderResume(now);
     renderDiscover(now);
 
-    const next = g.list.slice(0, 3);
-    $('#home-list').replaceChildren(...next.map((c) => nodeFor(c, now)));
-    $('#home-all').hidden = g.list.length <= next.length;
+    const active = PV.groups(cards, { now }).list;
+    $('#home-list').replaceChildren(...due.slice(0, HOME_LIMIT).map((c) => nodeFor(c, now)));
+    $('#home-all').hidden = !active.length;
     $('#home-view').classList.toggle('no-cards', !cards.length);
     const empty = $('#home-empty');
-    if (next.length) {
-      empty.replaceChildren();
-    } else if (!cards.length) {
+    empty.hidden = due.length > 0;
+    if (!cards.length) {
       const steps = el('ol', '', 'how-steps');
-      for (const t of ['Kaydet: başlık ve neden yeter.', 'Dönüş tarihi seç.', 'Günü gelince burada çıkar (bildirim yok; telefon için Daha fazla → Takvim). Bitirince tek cümle not yaz.']) steps.append(el('li', t));
+      for (const t of ['Kaydet: başlık ve neden yeter.', 'Ne zaman döneceğini seç.', 'Günü gelince burada çıkar (bildirim yok; telefon için Ayarlar → Telefonda hatırlatma). Bitirince tek cümle not yaz.']) steps.append(el('li', t));
       empty.replaceChildren(el('h3', 'Saklıca nasıl çalışır?'), steps, actionRow(button('İlk kartını ekle', () => { showView('cards'); showForm(true); }, 'primary')));
-    } else {
-      empty.replaceChildren(el('p', 'Bekleyen kart yok.'));
+    } else if (!due.length) {
+      empty.replaceChildren(el('p', active.length ? `Sıradaki: ${active[0].title} (${dueText(active[0], now).toLocaleLowerCase('tr')})` : 'Yeni bir kart ekleyebilirsin.'));
     }
   }
 
@@ -828,6 +711,8 @@
     if (!visible && editing) setFormMode(null);
     form.hidden = !visible;
     if (visible) renderTagSuggest();
+    // Sayfa dünden açık kalmış olabilir: yeni kartın tarihi form açılırken yeniden hesaplanır
+    if (visible && !editing) { form.elements.due.min = PV.today(); syncWhen(); }
     $('main').classList.toggle('adding', visible);
     if (visible) form.elements.title.focus();
   }
@@ -843,10 +728,9 @@
     $('#link-search').value = '';
     renderLinkField();
     $('#form-title').textContent = card ? 'Kartı düzenle' : 'Yeni kart';
-    $('#form-hint').textContent = card ? '' : '';
     $('#form-submit').textContent = card ? 'Değişiklikleri kaydet' : 'Kartı ekle';
-    // Gelişmiş alanlar: dolu bir kartı düzenlerken açık, yeni kartta kapalı gelir
-    $('#more-fields').open = Boolean(card);
+    // Ek alanlar: yalnızca düzenlenen kartta doluysa açık gelir
+    $('#more-fields').open = Boolean(card && (card.tags.length || card.examAt || card.lastState || card.nextStep || card.fileName || card.links.length));
     const hasFile = Boolean(card && card.fileName);
     $('#remove-file').hidden = !hasFile;
     $('#current-file').textContent = hasFile ? card.fileName : '';
@@ -858,11 +742,11 @@
       f.lastState.value = card.lastState;
       f.nextStep.value = card.nextStep;
       f.space.value = card.space;
-      f.minutes.value = card.minutes;
-      f.energy.value = card.energy;
       f.tags.value = card.tags.join(', ');
-      // Düzenlerken tarihlere "bugünden sonra" sınırı konmaz: geçmişte kalmış dönüş günü ve açılmış kapsül tarihi korunur.
-      for (const name of ['due', 'unlockAt', 'examAt']) { f[name].min = ''; f[name].value = card[name]; }
+      // Düzenlerken tarihlere "bugünden sonra" sınırı konmaz: geçmişte kalmış dönüş günü korunur.
+      for (const name of ['due', 'examAt']) { f[name].min = ''; f[name].value = card[name]; }
+      f.when.value = 'date';
+      syncWhen();
     } else if (wasEditing) {
       setDefaultDates();
     }
@@ -877,8 +761,6 @@
     $('#cards-view').hidden = view !== 'cards';
     $('#timeline-view').hidden = view !== 'timeline';
     $('#more-view').hidden = view !== 'more';
-    $('#map-view').hidden = view !== 'map';
-    if (name === 'map') renderMap(Date.now());
     document.querySelectorAll('[data-view]').forEach((b) =>
       b.setAttribute('aria-pressed', String(b.dataset.view === view)));
     window.scrollTo({ top: 0 });
@@ -891,42 +773,39 @@
     $('#form-error').hidden = !message;
   }
 
-  function setDefaultDates() {
-    form.elements.due.min = PV.today();
-    form.elements.due.value = PV.today(Date.now(), 3);
-    form.elements.unlockAt.min = PV.today(Date.now(), 1);
-    form.elements.examAt.min = PV.today();
+  // Hazır seçenekler (yarın, 3 gün, 1 hafta) tarihi kendisi yazar; "Tarih seç" takvimi açar.
+  function syncWhen() {
+    const choice = form.elements.when.value;
+    $('#due-field').hidden = choice !== 'date';
+    if (choice !== 'date') form.elements.due.value = PV.today(Date.now(), Number(choice));
   }
 
-  // Otomatik öneri: kullanıcı yazarken süre ve alan önerilir, kullanıcı "Uygula" derse değişir.
+  function setDefaultDates() {
+    form.elements.due.min = PV.today();
+    form.elements.examAt.min = PV.today();
+    form.elements.when.value = '3';
+    syncWhen();
+  }
+
+  // Otomatik öneri: kullanıcı yazarken alan önerilir, "Uygula" derse değişir.
   function updateSuggestion() {
     const box = $('#suggest');
-    const s = PV.suggest({
+    const { space } = PV.suggest({
       title: form.elements.title.value,
       reason: form.elements.reason.value,
       body: form.elements.body.value,
     }, spaces);
-    const minutesDiffers = s.minutes !== null && s.minutes !== Number(form.elements.minutes.value);
-    const spaceDiffers = s.space !== null && s.space !== form.elements.space.value;
-    if (!minutesDiffers && !spaceDiffers) { box.hidden = true; return; }
-
-    const parts = [];
-    if (s.kind) parts.push(`${s.kind.label} gibi görünüyor`);
-    if (minutesDiffers) parts.push(`yaklaşık ${s.minutes} dk`);
-    if (spaceDiffers) parts.push(`alan: ${s.space}`);
+    box.hidden = space === null || space === form.elements.space.value;
+    if (box.hidden) return;
     box.replaceChildren(
-      el('span', `Öneri: ${parts.join(' · ')}`),
-      button('Uygula', () => {
-        if (minutesDiffers) form.elements.minutes.value = s.minutes;
-        if (spaceDiffers) form.elements.space.value = s.space;
-        box.hidden = true;
-      }),
+      el('span', `Önerilen alan: ${space}`),
+      button('Uygula', () => { form.elements.space.value = space; box.hidden = true; }),
     );
-    box.hidden = false;
   }
 
   form.addEventListener('input', (event) => {
-    if (['title', 'reason', 'body', 'minutes', 'space'].includes(event.target.name)) updateSuggestion();
+    if (['title', 'reason', 'body', 'space'].includes(event.target.name)) updateSuggestion();
+    if (event.target.name === 'when') syncWhen();
   });
 
   // Düzenlemeyi kaydeder: belge yenilenebilir ya da kaldırılabilir, kartın geri kalan geçmişi korunur.
@@ -947,7 +826,7 @@
     if (!PV.editCard(card, { ...data, fileName })) return formError('Başlık ve sebep boş olamaz.');
     showForm(false);
     update();
-    toast(PV.isLocked(card) ? `Kapsül ${fmtDate(card.unlockAt)} tarihine kadar kilitli.` : 'Değişiklikler kaydedildi.');
+    toast('Değişiklikler kaydedildi.');
   }
 
   // Kapalı "Daha fazla seçenek" içindeki bir alan geçersizse akordeon açılır, uyarı görünür
@@ -975,7 +854,6 @@
         return formError('Belge kaydedilemedi. Tarayıcın izin vermiyor olabilir; belgesiz eklemeyi dene.');
       }
     }
-    const unlockAt = data.unlockAt || '';
     const now = Date.now();
     const card = PV.normalizeCard({
       id, title, reason,
@@ -984,11 +862,7 @@
       nextStep: data.nextStep,
       links: formLinks,
       space: spaces.some((s) => s.name === data.space) ? data.space : spaces[0].name,
-      minutes: Number(data.minutes),
-      energy: data.energy,
-      // Kapsül açılmadan dönüş günü gelmesin; dönüş günü de sınavdan sonraya kalmasın
-      due: PV.clampDue(data.due, unlockAt, examAt),
-      unlockAt,
+      due: PV.clampDue(data.due, examAt),   // dönüş günü sınavdan sonraya kalmasın
       examAt,
       tags: PV.parseTags(data.tags),
       fileName: file ? file.name : '',
@@ -1004,12 +878,10 @@
     $('#suggest').hidden = true;
     setDefaultDates();
     activeSpace = '';
-    $('#time-filter').value = '';
-    $('#energy-filter').value = '';
     $('#search').value = '';
     showView('cards');
     update();
-    toast(unlockAt ? `Kapsül ${fmtDate(unlockAt)} tarihine kadar kilitli.` : 'Kart eklendi.');
+    toast(`Kart eklendi. Dönüş: ${fmtDate(card.due)}.`);
   });
 
   /* ---------- Yedek ---------- */
@@ -1170,13 +1042,11 @@
     return box;
   }
 
-  // Kartı bulup ekrana getirir: bitenler "Ne çıktı?" ekranında, diğerleri kartlar ekranında
+  // Kartı bulup ekrana getirir: bitenler "Tamamlananlar" ekranında, diğerleri kartlar ekranında
   function focusCard(id) {
     const target = cards.find((c) => c.id === id);
     if (!target) return toast('Bu kart artık yok.');
     activeSpace = '';
-    $('#time-filter').value = '';
-    $('#energy-filter').value = '';
     $('#search').value = '';
     const screen = PV.isDone(target) ? 'timeline' : 'cards';
     showView(screen);
@@ -1283,123 +1153,6 @@
     dialog.showModal();
     title.focus();
   }
-
-  // Kilitli kapsülde yalnızca başlık düzeltilir; içerik forma ya da ekrana hiç gelmez
-  async function renameCapsule(card) {
-    const answer = await ask({
-      title: 'Başlığı düzenle',
-      text: 'Kapsülün içeriği açılana kadar kilitli kalır, yalnızca başlık değişir.',
-      input: { label: 'Başlık', max: 80, value: card.title, required: 'Başlık boş olamaz.' },
-      confirm: 'Kaydet',
-    });
-    if (!answer) return;
-    if (PV.renameCard(card, answer.text)) { update(); toast('Başlık güncellendi.'); }
-  }
-
-  /* ---------- Bilgi haritası ---------- */
-
-  const SVG_NS = 'http://www.w3.org/2000/svg';
-  let mapSelected = '';
-
-  function svg(tag, attrs = {}, className = '') {
-    const node = document.createElementNS(SVG_NS, tag);
-    for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, String(value));
-    if (className) node.setAttribute('class', className);
-    return node;
-  }
-
-  const shortTitle = (text, max = 14) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
-
-  function renderMapNote() {
-    const g = PV.buildGraph(cards);
-    $('#home-map-note').textContent = g.nodes.length
-      ? `${g.nodes.length} kart ${g.groups.length} grupta birbirine bağlı.`
-      : 'Kartları birbirine bağlayınca harita dolar.';
-  }
-
-  function renderMap(now) {
-    const g = PV.buildGraph(cards);
-    const has = g.nodes.length > 0;
-    $('#map-wrap').hidden = !has;
-    $('#map-groups-wrap').hidden = !has;
-    $('#map-lead').textContent = has
-      ? `${g.nodes.length} kart, ${g.edges.length} bağlantı. Ayrıntı için bir karta dokun.${g.truncated ? ` En çok bağlantılı ${g.nodes.length} kart gösteriliyor.` : ''}`
-      : 'Henüz bağlı kart yok. Kartı düzenlerken "Bağlı kartlar"dan seç ya da bitirirken "Bu bir soru doğurdu" işaretle.';
-    if (!has) { $('#map-detail').hidden = true; return; }
-    if (!g.nodes.some((n) => n.id === mapSelected)) mapSelected = '';
-
-    // Harita kapsayıcının genişliğine göre çizilir: 1 birim = 1 piksel, yatay kaydırma gerekmez
-    const width = Math.max(260, Math.floor($('#map-wrap').clientWidth) - 2);
-    // Düzen kare alanda hesaplanır; telefonda etiketler çakışmasın diye dikey uzatılır (yazı boyu değişmez)
-    const stretch = width < 520 ? 1.7 : 1;
-    const placed = PV.layoutGraph(g.nodes, g.edges, width, 52).map((n) => ({ ...n, y: 52 + (n.y - 52) * stretch }));
-    const at = new Map(placed.map((n) => [n.id, n]));
-    const neighbours = (id) => new Set(g.edges.flatMap((e) => (e.from === id ? [e.to] : e.to === id ? [e.from] : [])));
-    const near = mapSelected ? neighbours(mapSelected) : new Set();
-
-    const root = $('#map-svg');
-    // Boş dikey alanı kırp: yalnızca düğümlerin olduğu bölge görünür (etiketler için pay bırakılır)
-    const top = Math.max(0, Math.min(...placed.map((n) => n.y)) - 40);
-    const bottom = Math.max(...placed.map((n) => n.y)) + 50;
-    root.setAttribute('viewBox', `0 ${top} ${width} ${bottom - top}`);
-    const edges = g.edges.map((e) => {
-      const a = at.get(e.from);
-      const b = at.get(e.to);
-      const lit = mapSelected && (e.from === mapSelected || e.to === mapSelected);
-      return svg('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y }, `edge${lit ? ' lit' : ''}`);
-    });
-    const nodes = placed.map((n) => {
-      const r = 9 + Math.min(n.degree, 5) * 2;
-      const state = [n.id === mapSelected ? 'selected' : '', near.has(n.id) ? 'near' : '', mapSelected && n.id !== mapSelected && !near.has(n.id) ? 'dim' : '', n.done ? 'done' : '']
-        .filter(Boolean).join(' ');
-      const group = svg('g', { tabindex: 0, role: 'button', 'aria-label': `${n.title}, ${n.degree} bağlantı`, 'data-id': n.id, 'data-space': n.space }, `node ${state}`.trim());
-      const space = spaces.find((s) => s.name === n.space);
-      if (space) group.setAttribute('data-color', space.color);
-      group.append(svg('circle', { cx: n.x, cy: n.y, r }), svg('text', { x: n.x, y: n.y + r + 15, 'text-anchor': n.x < 46 ? 'start' : n.x > width - 46 ? 'end' : 'middle' }));
-      group.lastChild.textContent = shortTitle(n.title);
-      const pick = () => { mapSelected = mapSelected === n.id ? '' : n.id; renderMap(Date.now()); };
-      group.addEventListener('click', pick);
-      group.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); pick(); } });
-      return group;
-    });
-    root.replaceChildren(...edges, ...nodes);
-
-    // Seçili kartın ayrıntısı
-    const detail = $('#map-detail');
-    const card = cards.find((c) => c.id === mapSelected);
-    detail.hidden = !card;
-    if (card) {
-      const locked = PV.isOpen(card) && PV.isLocked(card, now);
-      detail.replaceChildren(el('h3', card.title), el('p', `${card.space}${PV.isDone(card) ? ' · bitti' : ''}`, 'meta'));
-      if (locked) detail.append(el('p', 'Kilitli kapsül: içeriği açılana kadar gizli.', 'meta'));
-      else detail.append(el('p', `Neden: ${card.reason}`));
-      const list = PV.relatedCards(card, cards);
-      if (list.length) {
-        const row = el('div', '', 'related-list');
-        for (const r of list) row.append(button(r.title, () => { mapSelected = r.id; renderMap(Date.now()); }, 'link-chip'));
-        detail.append(row);
-      }
-      detail.append(actionRow(button('Kartı aç', () => focusCard(card.id), 'primary')));
-    }
-
-    // Aynı bilgi liste olarak: küçük ekranda ve ekran okuyucuda harita yerine bu kullanılabilir
-    $('#map-groups').replaceChildren(...g.groups.map((group, i) => {
-      const li = el('li');
-      li.append(el('strong', `Grup ${i + 1} · ${group.length} kart`));
-      const row = el('div', '', 'related-list');
-      for (const n of group) row.append(button(n.title, () => focusCard(n.id), 'link-chip'));
-      li.append(row);
-      return li;
-    }));
-  }
-
-  let resizeTimer = 0;
-  window.addEventListener('resize', () => {
-    clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(() => { if (view === 'map') renderMap(Date.now()); }, 150);
-  });
-  $('#open-map').addEventListener('click', () => { mapSelected = ''; showView('map'); });
-  $('#map-back').addEventListener('click', () => showView('home'));
 
   // Dosya seçici: tarayıcının İngilizce "Choose File / No file chosen" yazısı yerine Türkçe etiket
   function syncFileName() {
@@ -1628,8 +1381,6 @@
   }
 
   $('#add-space').addEventListener('click', addNewSpace);
-  $('#home-report').addEventListener('click', () => showView('timeline'));
-  $('#edit-spaces').addEventListener('click', () => { showView('more'); $('#spaces-panel').scrollIntoView(); });
 
   /* ---------- Toplu işlem ---------- */
 
@@ -1747,6 +1498,16 @@
   $('#empty-add').addEventListener('click', () => showForm(true));
   $('#home-all').addEventListener('click', () => showView('cards'));
 
+  // Açık "⋯" menüsü dışarı tıklayınca ya da Escape ile kapanır.
+  function closeMenus(except = null) {
+    document.querySelectorAll('details.menu[open]').forEach((m) => { if (m !== except) m.open = false; });
+  }
+  document.addEventListener('click', (event) => closeMenus(event.target.closest('details.menu')));
+  document.addEventListener('keydown', (event) => {
+    const open = event.key === 'Escape' && document.querySelector('details.menu[open]');
+    if (open) { open.open = false; open.querySelector('summary').focus(); }
+  });
+
   // Klavye kısayolları: / arama, N yeni kart. Yazı yazarken ya da pencere açıkken çalışmaz.
   document.addEventListener('keydown', (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -1762,8 +1523,6 @@
     }
   });
   $('#search').addEventListener('input', render);
-  $('#time-filter').addEventListener('change', render);
-  $('#energy-filter').addEventListener('change', render);
   $('#sort-order').addEventListener('change', render);
   // Uygulama arka plandayken gün değişmiş olabilir
   document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
