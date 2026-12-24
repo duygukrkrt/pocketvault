@@ -34,7 +34,7 @@ Saklıca'ya benzeyen üç GitHub projesini seçtim. Üçünün de canlı bir sü
 - Cihazlar arası eşitleme için kendi sunucunu kurman gerekiyor.
 - Mobilde yerel uygulama değil, yüklenebilir PWA.
 
-**Saklıca'nın farkı:** Recall bildiğin şeyi ezberletiyor. Saklıca henüz öğrenmediğin ya da yarım bıraktığın şeyi (link, not, belge) kaydettiriyor ve nedenini yazdırıyor. Kartı "yaptım" ya da "unuttum" diye değerlendiriyorsun, puan vermiyorsun.
+**Saklıca'nın farkı:** Recall bildiğin şeyi ezberletiyor. Saklıca henüz öğrenmediğin ya da yarım bıraktığın şeyi (link, not, belge) kaydettiriyor ve nedenini yazdırıyor. Kartı "hatırladım" ya da "unuttum" diye değerlendiriyorsun, puan vermiyorsun.
 
 ## 2. flashcards (thomasrribeiro)
 
@@ -99,7 +99,7 @@ Gözlemlerim:
 - Kaydederken **nedenini** sorar. Üç projenin README'sinde böyle bir alan geçmiyor.
 - Zamanı gelince kartı **önüne getirir**. Karakeep biriktiriyor, Recall ve flashcards bildiğini sınıyor.
 - **Hesap, kurulum ve sunucu** yok.
-- Türkçe ve öğrenciye göre: sınav tarihi, kapsül, "yarım kalanlar".
+- Türkçe ve öğrenciye göre: sınav tarihi, "yarım kalanlar".
 
 ## Saklıca'nın zayıf kaldığı yerler
 
