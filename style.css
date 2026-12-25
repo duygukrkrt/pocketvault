@@ -114,7 +114,7 @@
 }
 
 * { box-sizing: border-box; }
-[hidden], main.adding > :is(section, details, .banner) { display: none !important; }
+[hidden], main.adding > :is(section, details) { display: none !important; }
 
 body {
   --nav: calc(86px + env(safe-area-inset-bottom));   /* alttaki çekmecenin yüksekliği */

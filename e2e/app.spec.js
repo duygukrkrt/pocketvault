@@ -60,9 +60,13 @@ async function menuItem(card, name) {
 }
 const edit = (card) => menuItem(card, 'Düzenle');
 
+// "Örnekleri kaldır" yalnızca ana sayfadadır; iş bitince testin kaldığı ekrana dönülür.
 async function clearSamples(page) {
+  const view = await page.locator('nav [aria-pressed=true]').getAttribute('data-view');
+  await page.locator('nav [data-view=home]').click();
   await page.getByRole('button', { name: 'Örnekleri kaldır' }).click();
   await expect(page.locator('#sample-banner')).toBeHidden();
+  await page.locator(`nav [data-view=${view}]`).click();
 }
 
 async function addCard(page, { title, reason = 'Deneme için', body = '', space = 'Ders', tags = '', exam = '', when = null }) {
@@ -87,11 +91,22 @@ async function addCard(page, { title, reason = 'Deneme için', body = '', space 
 test.describe('ilk açılış ve örnek kartlar', () => {
   test('örnek kartlar gelir; yarım kalan, bekleyen ve tozlu kart ayrı durur', async ({ page }) => {
     await open(page);
-    await expect(page.locator('#sample-banner')).toBeVisible();
     await expect(page.locator('#resume-list > li')).toHaveCount(1);
     await expect(page.locator('#card-list > li')).toHaveCount(2);
     await expect(page.locator('#dusty > li')).toHaveCount(1);
     await expect(page.locator('#card-list > li.review')).toHaveCount(1);
+  });
+
+  test('"Örnek kartlar yüklü" kutusu yalnızca ana sayfada görünür', async ({ page }) => {
+    await openHome(page);
+    const banner = page.locator('#sample-banner');
+    await expect(banner).toBeVisible();
+    for (const view of ['cards', 'timeline', 'more']) {
+      await page.locator(`nav [data-view=${view}]`).click();
+      await expect(banner).toBeHidden();
+    }
+    await page.locator('#add-button').click();
+    await expect(banner).toBeHidden();
   });
 
   test('örnekleri temizleyince geri gelmez', async ({ page }) => {
