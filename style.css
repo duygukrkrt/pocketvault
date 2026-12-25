@@ -1,5 +1,5 @@
-/* Tasarım sistemi: sıcak krem kâğıt zemin, beyaz kartlar, ince kenarlıklar, espresso kahve vurgu.
-   Yalnızca açık tema: sistem koyu moddaysa bile uygulama açık kalır.
+/* Tasarım sistemi: "Çekmece". Kartlar çekmecedeki dosyalar gibi etiketlidir, menü altta kulplu çekmecedir.
+   Gündüz ve akşam aynı düzeni kullanır; bütün renkler aşağıdaki değişkenlerden gelir.
    Yazı tipleri (başlıklarda Bricolage Grotesque, diğer yerlerde Figtree) projeyle birlikte gelir; dışarıdan yüklenmez. */
 
 @font-face {
@@ -25,39 +25,82 @@
 
 :root {
   color-scheme: light;
-  --paper: #faf8f5;      /* sayfa zemini */
-  --surface: #ffffff;    /* kartlar */
-  --sand: #f3ece4;       /* ikincil kutular, rozetler */
-  --mist: #f5f1ec;       /* sakin yüzeyler (çekmece, vurgulu satır) */
-  --espresso: #4a3525;   /* ana düğme ve vurgu */
-  --espresso-deep: #3a281b;
-  --ink: #1f1b18;
-  --muted: #65635e;
-  --line: #e6e1d8;
-  --dust: #e8e2da;
+  --paper: #f6f0e2;      /* sayfa zemini */
+  --surface: #fffdf7;    /* kartlar */
+  --field: #ffffff;      /* yazı kutuları */
+  --sand: #eee4cd;       /* ikincil kutular, rozetler */
+  --mist: #f6f0e2;       /* kart içindeki sakin yüzeyler */
+  --accent: #1f4a3a;     /* ana düğme, bağlantı, odak çizgisi */
+  --accent-deep: #123126;
+  --accent-ink: #fffdf7;
+  --highlight: #e3a72f;  /* kart etiketi, çekmece kulpu */
+  --highlight-ink: #2b2108;
+  --ink: #23302a;
+  --muted: #566259;
+  --line: #ddd2b8;
+  --control: #a9b3a5;    /* düğme kenarı */
+  --field-line: #8a9588;
+  --dust: #e6dcc6;
+  --warn: #ab2317;
+  --danger: #ab2317;
+  --exam-bg: #fbe8c0;
+  --exam-ink: #6e4708;
+  --exam-urgent-ink: #ffffff;
 
-  --bg: var(--paper);
-  --accent: var(--espresso);
-  --accent-ink: #ffffff;
-  --accent-soft: var(--sand);
-  --discover: var(--sand);
-  --warn: #ba1a1a;
-  --exam-bg: #fdf3e7;
-  --exam-ink: #7a4b12;
-  --on-tone: #ffffff;
-  /* Gölge yok denecek kadar az: yüzeyleri ince kenarlık ayırır, yalnızca "+" düğmesi yükselir */
-  --shadow: 0 1px 0 rgb(74 53 37 / .04);
-  --shadow-fab: 0 6px 16px -6px rgb(74 53 37 / .45);
+  --drawer: #1f4a3a;         /* alttaki çekmece */
+  --drawer-ink: #fffdf7;
+  --drawer-on: #f6f0e2;      /* çekmecede seçili düğme */
+  --drawer-on-ink: #1f4a3a;
+  --drawer-inside: #143227;
+  --peek: #fffdf7;           /* çekmeceden görünen kartlar */
+  --peek-back: #eadfc5;
+  --peek-line: #ddd2b8;
 
-  /* Eski adlar (logo ve çizimler bunları kullanır) */
-  --lime: var(--sand);
-  --sage: #d9cbbd;
-  --leaf: var(--sand);
-  --deep: var(--ink);
-  --clay: #b86b52;
+  --shadow: 0 1px 0 rgb(35 48 42 / .04);
+  --shadow-menu: 0 8px 24px -8px rgb(35 48 42 / .35);
+  --backdrop: rgb(35 48 42 / .45);
 
   --display: "Bricolage Grotesque", "Figtree", system-ui, sans-serif;   /* başlıklar */
   --sans: "Figtree", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/* Akşam: düzen aynı, yalnızca renkler değişir (seçimi theme.js yapar) */
+:root[data-theme="evening"] {
+  color-scheme: dark;
+  --paper: #121a33;
+  --surface: #1e2949;
+  --field: #121a33;
+  --sand: #2a3760;
+  --mist: #2a3760;
+  --accent: #ffd27a;
+  --accent-deep: #ffe3ac;
+  --accent-ink: #1b2140;
+  --highlight: #f2b84b;
+  --highlight-ink: #1b2140;
+  --ink: #f2f0e8;
+  --muted: #b4bcd6;
+  --line: #34436f;
+  --control: #6c789f;
+  --field-line: #6c789f;
+  --dust: #18213f;
+  --warn: #ffb4a8;
+  --danger: #b3261e;
+  --exam-bg: #4a3d22;
+  --exam-ink: #ffd99a;
+  --exam-urgent-ink: #1b2140;
+
+  --drawer: #1e2949;
+  --drawer-ink: #f2f0e8;
+  --drawer-on: #ffd27a;
+  --drawer-on-ink: #1b2140;
+  --drawer-inside: #0c1226;
+  --peek: #34436f;
+  --peek-back: #2a3760;
+  --peek-line: #45558a;
+
+  --shadow: none;
+  --shadow-menu: 0 8px 24px -8px rgb(0 0 0 / .6);
+  --backdrop: rgb(5 8 20 / .65);
 }
 
 * { box-sizing: border-box; }
@@ -67,7 +110,7 @@ body {
   margin: 0 auto;
   max-width: 680px;
   padding: 20px 20px calc(112px + env(safe-area-inset-bottom));
-  background: var(--bg);
+  background: var(--paper);
   color: var(--ink);
   font: 400 15px/1.55 var(--sans);
   font-variant-numeric: lining-nums;
@@ -94,8 +137,8 @@ kbd {
 .top p { color: var(--muted); font-size: .78rem; }
 .logo { width: 36px; height: 36px; flex: none; }
 .logo rect:first-child { fill: var(--accent); }
-.logo .cv { fill: var(--lime); }
-.logo .bd, .logo .ln { fill: var(--sage); }
+.logo .cv { fill: var(--sand); }
+.logo .bd, .logo .ln { fill: var(--control); }
 .logo .sl { fill: none; stroke: var(--accent); stroke-width: 10; stroke-linecap: round; }
 
 /* ---------- Form öğeleri ---------- */
@@ -104,7 +147,7 @@ label .opt { font-weight: 400; color: var(--muted); font-size: .8rem; }
 input, select, textarea {
   font: inherit; font-weight: 400; color: var(--ink);
   width: 100%; min-width: 0; padding: 10px 12px;
-  background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+  background: var(--field); border: 1px solid var(--field-line); border-radius: 10px;
 }
 textarea { resize: vertical; }
 label small { font-weight: 400; }
@@ -115,7 +158,7 @@ label.inline[hidden] { display: none; }
   display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface);
   cursor: pointer; font-weight: 400;
 }
-.file-btn { padding: 6px 12px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: .85rem; font-weight: 600; white-space: nowrap; }
+.file-btn { padding: 6px 12px; border-radius: 999px; background: var(--sand); color: var(--accent); font-size: .85rem; font-weight: 600; white-space: nowrap; }
 .file-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
 .file-input:focus-visible + .file-pick { outline: 3px solid var(--accent); outline-offset: 2px; }
 input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent); }
@@ -124,13 +167,13 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent);
 button {
   font: inherit; font-weight: 600; font-size: .9rem; color: var(--ink);
   min-height: 40px; padding: 8px 16px; cursor: pointer;
-  background: transparent; border: 1px solid color-mix(in srgb, var(--ink) 22%, var(--line)); border-radius: 999px;
+  background: transparent; border: 1px solid var(--control); border-radius: 10px;
 }
 button:hover { border-color: var(--accent); color: var(--accent); }
 button:disabled { opacity: .5; cursor: default; }
 button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-button.primary:hover { background: var(--espresso-deep); color: var(--accent-ink); }
-button.danger { background: var(--warn); border-color: var(--warn); color: #fff; }
+button.primary:hover { background: var(--accent-deep); color: var(--accent-ink); }
+button.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
 button.ghost { background: transparent; border-color: transparent; color: var(--muted); padding-inline: 12px; }
 button.ghost:hover { color: var(--warn); }
 
@@ -149,7 +192,7 @@ button.ghost:hover { color: var(--warn); }
 .empty .actions { justify-content: center; margin-top: 14px; }
 .help { margin: -4px 0 12px; }
 .about { margin-top: 20px; text-align: center; }
-.more-fields { margin: 2px 0 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+.more-fields { margin: 2px 0 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
 .more-fields > summary { padding: 12px 14px; cursor: pointer; list-style: none; font-size: .85rem; font-weight: 600; }
 .more-fields > summary::-webkit-details-marker { display: none; }
 .more-fields[open] > summary { border-bottom: 1px solid var(--line); }
@@ -163,9 +206,10 @@ button.ghost:hover { color: var(--warn); }
 .when-options label { position: relative; display: block; margin: 0; }
 .when-options input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .when-options span {
-  display: grid; place-items: center; min-height: 42px; padding: 4px; border: 1px solid var(--line); border-radius: 10px;
-  background: var(--surface); font-weight: 500; font-size: .85rem; text-align: center;
+  display: grid; place-items: center; min-height: 46px; padding: 4px; border: 1px solid var(--control); border-radius: 10px;
+  background: transparent; color: var(--accent); font-weight: 500; font-size: .85rem; text-align: center;
 }
+.when-options.three { grid-template-columns: repeat(3, 1fr); margin-bottom: 12px; }
 .when-options input:checked + span { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .when-options input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
 #due-field { margin: 12px 0 0; }
@@ -173,7 +217,7 @@ button.ghost:hover { color: var(--warn); }
 
 .suggest {
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: -4px 0 14px;
-  padding: 10px 12px; background: var(--accent-soft); border-radius: 10px; font-size: .875rem;
+  padding: 10px 12px; background: var(--sand); border-radius: 10px; font-size: .875rem;
 }
 .suggest button { min-height: 34px; padding: 4px 12px; }
 
@@ -211,7 +255,7 @@ details.shelf > .help { margin-top: 0; }
 }
 .list-head .section-title { flex: 1; margin: 0; padding: 0; border: 0; }
 .list-head select { width: auto; padding: 5px 10px; border-radius: 999px; font-size: .8rem; }
-.list-head button[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); }
+.list-head button[aria-pressed="true"] { color: var(--accent); background: var(--sand); }
 
 /* ---------- Ana sayfa ---------- */
 .hero { margin-bottom: 18px; }
@@ -248,6 +292,8 @@ details.shelf > .help { margin-top: 0; }
 :is(.space, .card, .space-item, .swatch span, .preview)[data-color="teal"] { --tone: #3f7f78; --tile: #e2eeeb; }
 :is(.space, .card, .space-item, .swatch span, .preview)[data-color="rose"] { --tone: #b0475d; --tile: #f4e3e6; }
 :is(.space, .card, .space-item, .swatch span, .preview)[data-color="slate"] { --tone: #66606e; --tile: #e9e8eb; }
+:root[data-theme="evening"] :is(.space, .card, .space-item, .swatch span, .preview)[data-color] { --tile: var(--sand); }
+:root[data-theme="evening"] :is(.space-item, .preview) .icon-chip::before { background: color-mix(in srgb, var(--tone) 55%, #fff); }
 [data-icon="book"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 5.5C5.5 4.3 8.5 4.5 12 6.5c3.5-2 6.5-2.2 9-1V18c-2.5-1.2-5.5-1-9 1-3.5-2-6.5-2.2-9-1z'/%3E%3Cpath d='M12 6.5V19'/%3E%3C/svg%3E"); }
 [data-icon="code"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 6l-3 12'/%3E%3C/svg%3E"); }
 [data-icon="user"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='8' r='3.5'/%3E%3Cpath d='M5 20c1-4 4-6 7-6s6 2 7 6'/%3E%3C/svg%3E"); }
@@ -266,7 +312,7 @@ details.shelf > .help { margin-top: 0; }
 
 /* ---------- Kartlar ekranı: arama, alanlar ---------- */
 .search { margin-bottom: 12px; }
-.search input { padding: 10px 18px; border-radius: 999px; background: var(--surface); }
+.search input { padding: 10px 14px; }
 
 .spaces {
   display: flex; gap: 8px; margin: 0 -20px 12px; padding: 2px 20px 6px; overflow-x: auto;
@@ -341,10 +387,10 @@ details.shelf > .help { margin-top: 0; }
   color: var(--muted); font-size: 1.25rem; line-height: 1;
 }
 .menu > summary::-webkit-details-marker { display: none; }
-.menu > summary:hover, .menu[open] > summary { background: var(--accent-soft); color: var(--accent); }
+.menu > summary:hover, .menu[open] > summary { background: var(--sand); color: var(--accent); }
 .menu-list {
   position: absolute; right: 0; top: 44px; z-index: 3; display: grid; min-width: 140px; padding: 6px;
-  background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 24px -8px rgb(74 53 37 / .35);
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-menu);
 }
 .menu.up .menu-list { top: auto; bottom: 44px; }
 .menu-list button { border: 0; border-radius: 8px; text-align: left; font-weight: 500; }
@@ -379,22 +425,22 @@ details.shelf > .help { margin-top: 0; }
 .tag:hover { color: var(--accent); border-color: var(--accent); }
 .tag-suggest { display: flex; flex-wrap: wrap; gap: 6px; margin: -6px 0 14px; }
 .chip.exam { background: var(--exam-bg); color: var(--exam-ink); }
-.chip.exam.urgent { background: var(--exam-ink); color: #fff; }
+.chip.exam.urgent { background: var(--exam-ink); color: var(--exam-urgent-ink); }
 button.small { min-height: 32px; padding: 4px 12px; font-size: .8rem; }
 
 /* ---------- Boş durum ---------- */
 .empty-art { display: grid; justify-items: center; gap: 14px; padding: 28px 0 4px; }
 .art { width: 150px; height: auto; }
 .art .a1 { fill: var(--sand); stroke: var(--line); }
-.art .a2 { fill: color-mix(in srgb, var(--sage) 40%, var(--paper)); stroke: var(--sage); }
+.art .a2 { fill: color-mix(in srgb, var(--control) 40%, var(--paper)); stroke: var(--control); }
 .art .a3 { fill: var(--surface); stroke: var(--accent); stroke-width: 1.5; }
-.art .ln { fill: none; stroke: var(--sage); stroke-width: 3; stroke-linecap: round; }
-.art .leaf { fill: var(--clay); }
+.art .ln { fill: none; stroke: var(--control); stroke-width: 3; stroke-linecap: round; }
+.art .leaf { fill: var(--highlight); }
 
 /* ---------- Haftalık özet ---------- */
 .report h2 { margin-bottom: 12px; }
 .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
-.stats li { display: grid; justify-items: center; gap: 2px; padding: 12px 4px; background: var(--accent-soft); border-radius: 12px; text-align: center; }
+.stats li { display: grid; justify-items: center; gap: 2px; padding: 12px 4px; background: var(--sand); border-radius: 12px; text-align: center; }
 .stats strong { font: 600 1.45rem var(--sans); font-variant-numeric: lining-nums; }
 .stats span { font-size: .75rem; color: var(--muted); }
 .report .meta { font-size: .85rem; }
@@ -422,7 +468,7 @@ body.has-bulk .toast { bottom: calc(210px + env(safe-area-inset-bottom)); }
 
 /* ---------- Dialog, toast ---------- */
 dialog { width: min(440px, calc(100% - 32px)); margin: auto; color: var(--ink); }
-dialog::backdrop { background: rgb(31 27 24 / .45); }
+dialog::backdrop { background: var(--backdrop); }
 dialog h2 { margin-bottom: 8px; font-size: 1.3rem; }
 dialog form > p { color: var(--muted); margin-bottom: 12px; overflow-wrap: anywhere; }
 .check { display: flex; align-items: center; gap: 10px; margin: 12px 0 4px; font-weight: 500; }
@@ -432,7 +478,7 @@ dialog .actions { justify-content: flex-end; }
 .toast {
   position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(92px + env(safe-area-inset-bottom));
   max-width: min(420px, calc(100% - 32px)); padding: 10px 18px; border-radius: 999px; z-index: 7;
-  background: var(--ink); color: var(--bg); font-size: .875rem; font-weight: 500; text-align: center; box-shadow: var(--shadow);
+  background: var(--ink); color: var(--paper); font-size: .875rem; font-weight: 500; text-align: center; box-shadow: var(--shadow);
 }
 
 /* ---------- Menü: mobilde alt çubuk ---------- */
@@ -452,10 +498,10 @@ nav button[aria-pressed="true"] svg { stroke-width: 2.2; }
 nav button:hover { color: var(--accent); }
 nav #add-button {
   width: 54px; height: 54px; min-height: 0; padding: 0; margin: -16px 6px 0; border-radius: 50%;
-  background: var(--accent); color: var(--accent-ink); box-shadow: var(--shadow-fab);
+  background: var(--accent); color: var(--accent-ink); box-shadow: none;
 }
 nav #add-button svg { width: 26px; height: 26px; stroke-width: 2; }
-nav #add-button:hover { color: var(--accent-ink); background: var(--espresso-deep); }
+nav #add-button:hover { color: var(--accent-ink); background: var(--accent-deep); }
 .add-label { display: none; }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -489,7 +535,7 @@ nav #add-button:hover { color: var(--accent-ink); background: var(--espresso-dee
     font-size: .9rem; border-radius: 999px;
   }
   nav button svg { width: 20px; height: 20px; }
-  nav button[aria-pressed="true"] { background: var(--accent-soft); }
+  nav button[aria-pressed="true"] { background: var(--sand); }
   nav #add-button {
     order: 9; width: auto; height: 40px; margin: 0 0 0 12px; padding: 0 18px; border-radius: 999px;
     box-shadow: none; justify-content: center;
@@ -528,7 +574,7 @@ nav #add-button:hover { color: var(--accent-ink); background: var(--espresso-dee
 /* ---------- Alanlarım (Ayarlar) ---------- */
 .space-manager { display: grid; gap: 8px; margin: 14px 0; }
 .space-item {
-  --tone: var(--accent); --tile: var(--leaf);
+  --tone: var(--accent); --tile: var(--sand);
   display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 12px;
   border: 1px solid var(--line); border-radius: 14px; background: var(--surface);
 }
@@ -545,7 +591,7 @@ nav #add-button:hover { color: var(--accent-ink); background: var(--espresso-dee
 .space-limit { font-size: .85rem; color: var(--muted); }
 
 /* ---------- Alan penceresi: renk ve simge seçimi ---------- */
-.preview { --tone: var(--accent); --tile: var(--leaf); display: flex; align-items: center; gap: 12px; margin: 4px 0 12px; font-weight: 600; }
+.preview { --tone: var(--accent); --tile: var(--sand); display: flex; align-items: center; gap: 12px; margin: 4px 0 12px; font-weight: 600; }
 .preview .preview-name { overflow-wrap: anywhere; }
 fieldset.picker { border: 0; padding: 0; margin: 0 0 14px; min-width: 0; }
 fieldset.picker legend { padding: 0; margin-bottom: 8px; font-weight: 600; font-size: .9rem; }
@@ -554,15 +600,15 @@ fieldset.picker legend { padding: 0; margin-bottom: 8px; font-weight: 600; font-
 .swatch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .swatch span {
   display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px;
-  border: 2px solid transparent; background: var(--tile, var(--leaf)); pointer-events: none;
+  border: 2px solid transparent; background: var(--tile, var(--sand)); pointer-events: none;
 }
 .swatch.color span { background: var(--tone); }
 .swatch.icon span::before {
-  content: ""; width: 22px; height: 22px; background: var(--deep);
+  content: ""; width: 22px; height: 22px; background: var(--ink);
   -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat;
 }
-.swatch input:checked + span { border-color: var(--deep); box-shadow: 0 0 0 2px var(--surface) inset; }
-.swatch.icon input:checked + span { background: var(--leaf); }
+.swatch input:checked + span { border-color: var(--ink); box-shadow: 0 0 0 2px var(--surface) inset; }
+.swatch.icon input:checked + span { background: var(--sand); }
 .swatch input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
 dialog .actions.spread { justify-content: space-between; }
 dialog select { width: 100%; }

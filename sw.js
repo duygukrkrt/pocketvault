@@ -6,7 +6,7 @@ const FONTS = [
   'fonts/figtree-latin-wght-normal.woff2', 'fonts/figtree-latin-ext-wght-normal.woff2',
 ];
 const ICONS = ['icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png'];
-const SHELL = ['./', 'index.html', 'style.css', 'logic.js', 'app.js', 'icon.svg', 'manifest.webmanifest', ...ICONS, ...FONTS];
+const SHELL = ['./', 'index.html', 'style.css', 'theme.js', 'logic.js', 'app.js', 'icon.svg', 'manifest.webmanifest', ...ICONS, ...FONTS];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()));

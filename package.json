@@ -7,7 +7,7 @@
   "scripts": {
     "test": "node --test",
     "e2e": "playwright test",
-    "check": "node --check logic.js && node --check app.js && node --check sw.js && node --check e2e/serve.js",
+    "check": "node --check theme.js && node --check logic.js && node --check app.js && node --check sw.js && node --check e2e/serve.js",
     "serve": "node e2e/serve.js"
   },
   "engines": {

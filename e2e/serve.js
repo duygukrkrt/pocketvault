@@ -10,7 +10,7 @@ const types = {
   '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json', '.json': 'application/json', '.png': 'image/png',
 };
 // Yalnızca uygulamanın kendi dosyaları sunulur (testler, node_modules vb. değil)
-const allowed = new Set(['index.html', 'style.css', 'logic.js', 'app.js', 'sw.js', 'manifest.webmanifest', 'icon.svg']);
+const allowed = new Set(['index.html', 'style.css', 'theme.js', 'logic.js', 'app.js', 'sw.js', 'manifest.webmanifest', 'icon.svg']);
 const fontFile = /^fonts\/[\w-]+\.woff2$/;
 const iconFile = /^icons\/[\w-]+\.png$/;
 

@@ -1519,6 +1519,14 @@
     toast('Kaydedilmeye hazır. Nedenini yaz.');
   }
 
+  /* ---------- Görünüm ---------- */
+
+  // Otomatik, Gündüz, Akşam: seçimi theme.js saklar ve uygular
+  $('#theme-options').querySelectorAll('input').forEach((input) => {
+    input.checked = input.value === Theme.choice;
+    input.addEventListener('change', () => Theme.set(input.value));
+  });
+
   /* ---------- Bağlantılar ---------- */
 
   document.querySelectorAll('[data-view]').forEach((b) =>
