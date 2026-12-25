@@ -114,7 +114,7 @@
 }
 
 * { box-sizing: border-box; }
-[hidden], main.adding > :is(section, details, .banner) { display: none !important; }
+[hidden], main.adding > :is(section, details) { display: none !important; }
 
 body {
   --nav: calc(86px + env(safe-area-inset-bottom));   /* alttaki çekmecenin yüksekliği */
@@ -564,7 +564,7 @@ dialog .actions { justify-content: flex-end; }
 /* ---------- Menü: telefonda altta kulplu çekmece ---------- */
 nav {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; height: var(--nav);
-  display: grid; grid-template-columns: 1fr 1fr auto 1.3fr 1fr; align-items: center; gap: 2px;
+  display: grid; grid-template-columns: repeat(5, minmax(max-content, 1fr)); align-items: center; gap: 2px;
   padding: 26px 8px calc(8px + env(safe-area-inset-bottom));
   background: var(--drawer);
 }
@@ -581,10 +581,9 @@ nav button:hover { color: var(--highlight); }
 nav button[aria-pressed="true"] { background: var(--drawer-on); color: var(--drawer-on-ink); }
 nav button[aria-pressed="true"] svg { stroke-width: 2.2; }
 nav :focus-visible, .form-drawer :focus-visible { outline-color: var(--highlight); }
-nav #add-button { width: 50px; min-height: 50px; margin: 0 6px; padding: 0; border: 2px solid var(--highlight); color: var(--highlight); }
-nav #add-button svg { width: 26px; height: 26px; stroke-width: 2.2; }
+nav #add-button { border: 2px solid var(--highlight); color: var(--highlight); }
+nav #add-button svg { stroke-width: 2.6; }
 nav #add-button:hover { background: var(--highlight); color: var(--highlight-ink); }
-.add-label { display: none; }
 
 @media (prefers-reduced-motion: no-preference) {
   button, .card { transition: background-color .15s, border-color .15s, color .15s; }
@@ -631,6 +630,8 @@ nav #add-button:hover { background: var(--highlight); color: var(--highlight-ink
   dialog { width: 100%; max-width: none; margin: auto 0 0; border-radius: 22px 22px 0 0; padding-bottom: calc(22px + env(safe-area-inset-bottom)); }
 }
 @media (max-width: 380px) {
+  nav { padding-inline: 4px; gap: 1px; }
+  nav button { font-size: .72rem; }
   .stats { grid-template-columns: repeat(2, 1fr); }
 }
 
@@ -663,7 +664,6 @@ nav #add-button:hover { background: var(--highlight); color: var(--highlight-ink
     background: linear-gradient(var(--highlight), var(--highlight)) center / 88px 8px no-repeat, var(--drawer);
   }
   .form-drawer { position: relative; padding: 32px 20px 18px; margin-top: 12px; border-radius: 14px; }
-  .add-label { display: inline; font-size: .9rem; font-weight: 600; }
 
   .spaces { flex-wrap: wrap; margin: 0 0 12px; padding: 0; overflow: visible; }
 

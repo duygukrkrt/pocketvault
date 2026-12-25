@@ -1,5 +1,11 @@
 # Değişiklik günlüğü
 
+## 3.2.1
+- Örnek türev kartındaki "Cuma günü vize var" yazısı düzeltildi, sınav tarihiyle çelişmiyor.
+- "Örnek kartlar yüklü" kutusu yalnızca ana sayfada görünür.
+- Telefondaki alt menüde + düğmesinin altında "Yeni kart" yazar.
+- Tarayıcı testleri 84.
+
 ## 3.2.0
 - **Çekmece teması:** kartların üstünde alan etiketi, altta kulplu çekmece menü. Sıradaki iki kart ana sayfada çekmeceden görünür.
 - **Gündüz ve akşam görünümü:** 07.00-19.00 arası gündüz, sonrası akşam. Ayarlar → Görünüm'den Otomatik, Gündüz ya da Akşam seçilir.

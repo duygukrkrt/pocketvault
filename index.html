@@ -36,7 +36,7 @@
     <nav aria-label="Ana menü">
       <button type="button" data-view="home" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg><span>Ana sayfa</span></button>
       <button type="button" data-view="cards" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="2"/><path d="M7 4h10"/></svg><span>Kartlar</span></button>
-      <button type="button" id="add-button" aria-label="Kart ekle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="add-label" aria-hidden="true">Yeni kart</span></button>
+      <button type="button" id="add-button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Yeni kart</span></button>
       <button type="button" data-view="timeline" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg><span>Tamamlananlar</span></button>
       <button type="button" data-view="more" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span>Ayarlar</span></button>
     </nav>
@@ -44,10 +44,6 @@
 
   <main>
     <p id="storage-error" class="error" role="alert" hidden></p>
-    <div id="sample-banner" class="banner" hidden>
-      <p><strong>Örnek kartlar yüklü.</strong></p>
-      <button type="button" id="clear-samples">Örnekleri kaldır</button>
-    </div>
 
     <form id="add-form" hidden>
       <div class="form-head">
@@ -112,6 +108,10 @@
     </form>
 
     <section id="home-view">
+      <div id="sample-banner" class="banner" hidden>
+        <p><strong>Örnek kartlar yüklü.</strong></p>
+        <button type="button" id="clear-samples">Örnekleri kaldır</button>
+      </div>
       <div class="hero">
         <p id="home-date" class="hero-date"></p>
         <h2 class="hero-title">Bugün</h2>

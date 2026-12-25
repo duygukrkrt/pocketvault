@@ -1,6 +1,6 @@
 /* Saklıca service worker: uygulama kabuğunu önbelleğe alır, çevrimdışı çalışmayı sağlar.
    Kart verisi burada tutulmaz; o localStorage ve IndexedDB'de kalır. */
-const CACHE = 'saklica-v3.2.0';
+const CACHE = 'saklica-v3.2.1';
 const FONTS = [
   'fonts/bricolage-grotesque-latin-wght-normal.woff2', 'fonts/bricolage-grotesque-latin-ext-wght-normal.woff2',
   'fonts/figtree-latin-wght-normal.woff2', 'fonts/figtree-latin-ext-wght-normal.woff2',
