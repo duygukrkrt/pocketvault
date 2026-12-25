@@ -1475,3 +1475,91 @@ test.describe('çekmece teması', () => {
     await expect(page.locator('#card-list > li', { hasText: 'Yakın kart' })).toBeInViewport();
   });
 });
+
+test.describe('"Nasıl kullanılır?" ekranı', () => {
+  const help = (page) => page.locator('#help');
+
+  test('her ekrandaki "?" ve Ayarlar satırı aynı ekranı açar; kapatınca kalınan ekrana dönülür', async ({ page }) => {
+    await openHome(page);
+    for (const view of ['home', 'cards', 'timeline', 'more']) {
+      await page.locator(`nav [data-view=${view}]`).click();
+      await expect(help(page)).toBeHidden();
+      await page.locator('.help-button').click();
+      await expect(help(page).getByRole('heading', { level: 3 })).toHaveText([
+        '1. Sakla', '2. Gününü seç', '3. Günü gelince bak',
+        'Düğmeler ne işe yarar?', 'Başka uygulamadan nasıl eklerim?', 'Kartlarım nerede duruyor?',
+      ]);
+      await page.getByRole('button', { name: 'Kapat', exact: true }).click();
+      await expect(help(page)).toBeHidden();
+      await expect(page.locator(`#${view}-view`)).toBeVisible();
+    }
+    const first = page.locator('#more-view > :is(button, details)').first();
+    await expect(first).toHaveText('Nasıl kullanılır?');
+    await first.click();
+    await expect(help(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#more-view')).toBeVisible();
+  });
+
+  test('yarım yazılan kart yardım açılıp kapanınca silinmez', async ({ page }) => {
+    await openHome(page);
+    await page.locator('#add-button').click();
+    await page.fill('input[name=title]', 'Yarım kart');
+    await page.fill('input[name=reason]', 'Bitmedi');
+    await page.getByRole('radio', { name: '1 hafta' }).check();
+    await page.locator('.help-button').click();
+    await page.keyboard.press('n');   // kısayollar arkadaki formu sıfırlamamalı
+    await page.getByRole('button', { name: 'Kapat', exact: true }).click();
+    await expect(page.locator('#add-form')).toBeVisible();
+    await expect(page.locator('input[name=title]')).toHaveValue('Yarım kart');
+    await expect(page.locator('input[name=reason]')).toHaveValue('Bitmedi');
+    await expect(page.getByRole('radio', { name: '1 hafta' })).toBeChecked();
+  });
+
+  test('kendiliğinden açılmaz; ana sayfadaki bağlantı yalnızca ilk kez açanlara, yardıma bakana kadar görünür', async ({ page }) => {
+    await openHome(page);
+    await expect(help(page)).toBeHidden();
+    const link = page.locator('#help-link');
+    await expect(link).toBeVisible();
+    await page.reload();
+    await expect(link).toBeVisible();
+    await link.click();
+    await expect(help(page)).toBeVisible();
+    await page.getByRole('button', { name: 'Kapat', exact: true }).click();
+    await expect(link).toBeHidden();
+    await page.reload();
+    await expect(link).toBeHidden();
+  });
+
+  test('uygulamayı önceden kullananlara ana sayfada bağlantı çıkmaz', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('pocketvault.seeded', '1'));
+    await openHome(page);
+    await expect(page.locator('#help-link')).toBeHidden();
+    await expect(page.locator('.help-button')).toBeVisible();
+  });
+
+  test('dar ekranda taşmaz, sorular açılıp kapanır', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await openHome(page);
+    await page.locator('.help-button').click();
+    const questions = help(page).locator('details');
+    await questions.evaluateAll((all) => all.forEach((d) => { d.open = true; }));
+    expect(await help(page).evaluate((n) => n.scrollWidth <= n.clientWidth)).toBe(true);
+    const last = questions.last();
+    await last.locator('summary').click();
+    await expect(last.locator('p')).toBeHidden();
+  });
+
+  test('internetsiz de açılır', async ({ page, context }) => {
+    await openHome(page);
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.ready;
+      if (!navigator.serviceWorker.controller) await new Promise((done) => { navigator.serviceWorker.addEventListener('controllerchange', done, { once: true }); });
+    });
+    await context.setOffline(true);
+    await page.reload();
+    await page.locator('.help-button').click();
+    await expect(help(page).getByRole('heading', { name: '1. Sakla' })).toBeVisible();
+    await context.setOffline(false);
+  });
+});

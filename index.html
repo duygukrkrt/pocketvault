@@ -10,8 +10,8 @@
   <meta property="og:locale" content="tr_TR">
   <meta property="og:title" content="Saklıca">
   <meta property="og:description" content="Kaydettiklerini unutturmayan kart kutusu. Aklında kalanlar, burada.">
-  <meta property="og:url" content="https://duygukrkrt.github.io/pocketvault/">
-  <meta property="og:image" content="https://duygukrkrt.github.io/pocketvault/og.png">
+  <meta property="og:url" content="https://duygukrkrt.github.io/saklica/">
+  <meta property="og:image" content="https://duygukrkrt.github.io/saklica/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Saklıca simgesi: günün dört vakti ve kartlarla dolu bir çekmece">
@@ -31,6 +31,7 @@
         <h1>Saklıca</h1>
         <p>Aklında kalanlar, burada.</p>
       </div>
+      <button type="button" class="help-button" data-help aria-label="Nasıl kullanılır?">?</button>
     </header>
 
     <nav aria-label="Ana menü">
@@ -116,6 +117,7 @@
         <p id="home-date" class="hero-date"></p>
         <h2 class="hero-title">Bugün</h2>
         <p id="home-lead" class="hero-lead"></p>
+        <button type="button" id="help-link" class="text" data-help hidden>Nasıl kullanılır?</button>
       </div>
       <ul id="home-list" class="cards"></ul>
       <div id="home-empty" class="empty"></div>
@@ -181,6 +183,7 @@
 
     <section id="more-view" hidden>
       <h2 class="screen-title">Ayarlar</h2>
+      <button type="button" class="setting-link" data-help>Nasıl kullanılır?</button>
       <details class="setting" open>
         <summary><h2 id="theme-title">Görünüm</h2></summary>
         <div class="setting-body">
@@ -260,7 +263,7 @@
           <p>Kısayollar: <kbd>/</kbd> ara, <kbd>N</kbd> yeni kart.</p>
         </div>
       </details>
-      <p class="meta about">Saklıca 3.4 · Veriler bu tarayıcıda şifrelenmeden saklanır. Parola içeren belge ekleme.</p>
+      <p class="meta about">Saklıca 3.5 · Veriler bu tarayıcıda şifrelenmeden saklanır. Parola içeren belge ekleme.</p>
     </section>
   </main>
 
@@ -280,6 +283,48 @@
     <div class="drawer-card"><p class="tab"></p><p class="drawer-title"></p></div>
     <div class="drawer-front"></div>
   </div>
+
+  <dialog id="help" class="help-screen" aria-labelledby="help-title">
+    <div class="help-page">
+      <div class="help-head">
+        <h2 id="help-title">Nasıl kullanılır?</h2>
+        <button type="button" id="help-close" class="text">Kapat</button>
+      </div>
+      <ol class="help-steps">
+        <li class="panel">
+          <svg viewBox="0 0 60 60" aria-hidden="true"><rect class="tile" width="60" height="60" rx="14"/><rect class="hi" x="13" y="12" width="20" height="10" rx="3"/><rect class="main" x="13" y="18" width="34" height="29" rx="4"/><path class="on" d="M30 26v13M23.5 32.5h13"/></svg>
+          <div><h3>1. Sakla</h3><p>“+ Yeni kart” düğmesine bas. Ne sakladığını ve nedenini yaz.</p></div>
+        </li>
+        <li class="panel">
+          <svg viewBox="0 0 60 60" aria-hidden="true"><rect class="tile" width="60" height="60" rx="14"/><rect class="sheet" x="13" y="15" width="34" height="32" rx="5"/><path class="rule" d="M13 25h34M22 11v7M38 11v7"/><rect class="hi" x="31" y="31" width="10" height="10" rx="2.5"/></svg>
+          <div><h3>2. Gününü seç</h3><p>Yarın, 3 gün, 1 hafta ya da kendi seçtiğin bir tarih.</p></div>
+        </li>
+        <li class="panel">
+          <svg viewBox="0 0 60 60" aria-hidden="true"><rect class="tile" width="60" height="60" rx="14"/><rect class="hi" x="18" y="10" width="24" height="24" rx="4"/><rect class="main" x="10" y="28" width="40" height="21" rx="5"/><rect class="grip" x="23" y="36" width="14" height="5" rx="2.5"/></svg>
+          <div><h3>3. Günü gelince bak</h3><p>Kart ana sayfada çıkar ve “Hâlâ lazım mı?” diye sorar.</p></div>
+        </li>
+      </ol>
+      <div class="panel help-questions">
+        <details class="setting" open>
+          <summary><h3>Düğmeler ne işe yarar?</h3></summary>
+          <div class="setting-body">
+            <p><strong>Şimdi bakıyorum:</strong> kartı ve linkini açar.</p>
+            <p><strong>Sonra:</strong> başka bir güne bırakır.</p>
+            <p><strong>Artık gerekmiyor:</strong> arşive kaldırır, silmez.</p>
+            <p><strong>Bitirdim:</strong> tek cümlelik notunu alır, kartı Tamamlananlar'a taşır.</p>
+          </div>
+        </details>
+        <details class="setting">
+          <summary><h3>Başka uygulamadan nasıl eklerim?</h3></summary>
+          <div class="setting-body"><p>Android'de Saklıca'yı ana ekrana ekle, sonra Paylaş menüsünden seç. iPhone'da linki kopyalayıp yeni karta yapıştır.</p></div>
+        </details>
+        <details class="setting">
+          <summary><h3>Kartlarım nerede duruyor?</h3></summary>
+          <div class="setting-body"><p>Yalnızca bu tarayıcıda. Ayarlar bölümünden arada yedeğini indir.</p></div>
+        </details>
+      </div>
+    </div>
+  </dialog>
 
   <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>

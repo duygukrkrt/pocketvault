@@ -20,7 +20,7 @@
 | `app.js` | Arayüz: düğmeler, form, listeler, kayıt. `logic.js`'i çağırır. |
 | `sw.js` | Çevrimdışı önbellek. |
 | `manifest.webmanifest` | "Ana ekrana ekle" için ad, renk ve ikonlar. |
-| `tests/` ve `e2e/` | Birim testleri (85) ve tarayıcıda çalışan testler (89). |
+| `tests/` ve `e2e/` | Birim testleri (85) ve tarayıcıda çalışan testler (95). |
 
 ## Verdiğim iki teknik karar
 

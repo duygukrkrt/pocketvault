@@ -1,5 +1,12 @@
 # Değişiklik günlüğü
 
+## 3.5.0
+- **"Nasıl kullanılır?" ekranı:** üç adım ve açılıp kapanan üç soru. Her ekranın sağ üstündeki "?" düğmesinden ve Ayarlar'ın en üstünden açılır, kendiliğinden açılmaz.
+- Kapatınca kaldığın ekrana dönersin, yarım yazdığın kart durur. İnternetsiz de açılır.
+- Uygulamayı ilk kez açanlar ana sayfada küçük bir "Nasıl kullanılır?" bağlantısı görür.
+- Sitenin yeni adresi: https://duygukrkrt.github.io/saklica/. Paylaşım görseli ve 404 sayfası bu adresi kullanır.
+- Tarayıcı testleri 95.
+
 ## 3.4.0
 - Yeni uygulama simgesi: telefon ana ekranında, iPhone'da ve paylaşım görselinde dört vaktin çekmecesi.
 - Tarayıcı sekmesinde ve uygulamanın içinde sade "Dört vakit" logosu.
