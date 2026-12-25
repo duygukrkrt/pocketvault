@@ -1,11 +1,11 @@
 /* Saklıca service worker: uygulama kabuğunu önbelleğe alır, çevrimdışı çalışmayı sağlar.
    Kart verisi burada tutulmaz; o localStorage ve IndexedDB'de kalır. */
-const CACHE = 'saklica-v3.3.0';
+const CACHE = 'saklica-v3.4.0';
 const FONTS = [
   'fonts/bricolage-grotesque-latin-wght-normal.woff2', 'fonts/bricolage-grotesque-latin-ext-wght-normal.woff2',
   'fonts/figtree-latin-wght-normal.woff2', 'fonts/figtree-latin-ext-wght-normal.woff2',
 ];
-const ICONS = ['icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png'];
+const ICONS = ['icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 const SHELL = ['./', 'index.html', 'style.css', 'theme.js', 'logic.js', 'app.js', 'icon.svg', 'manifest.webmanifest', ...ICONS, ...FONTS];
 
 self.addEventListener('install', (event) => {

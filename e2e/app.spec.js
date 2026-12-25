@@ -622,6 +622,17 @@ test.describe('ana sayfa ve yeni arayüz', () => {
       expect(res.status(), h).toBe(200);
     }
     expect(manifest.icons.some((i) => i.purpose === 'maskable')).toBe(true);
+    // Boyutlar bildirilenle aynı, dosyalar küçük olmalı
+    for (const { src, sizes } of [...manifest.icons, { src: 'icons/apple-touch-icon.png', sizes: '180x180' }]) {
+      const size = await page.evaluate(async (url) => {
+        const img = new Image();
+        img.src = url;
+        await img.decode();
+        return `${img.naturalWidth}x${img.naturalHeight}`;
+      }, src);
+      expect(size, src).toBe(sizes);
+      expect((await (await request.get('/' + src)).body()).length, src).toBeLessThan(100 * 1024);
+    }
   });
 
   test('alt menüde "Yeni kart" yazar ve dar ekranda taşmaz', async ({ page }) => {
