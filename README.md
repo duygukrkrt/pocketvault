@@ -6,13 +6,14 @@
 
 Kartı kaydederken nedenini yazarsın, bir dönüş tarihi seçersin. O gün kart ana sayfada seni bekler.
 
-**Dene:** https://duygukrkrt.github.io/pocketvault/
+**Dene:** https://duygukrkrt.github.io/saklica/
 
 <p>
   <img src="docs/ekran-safak.png" alt="Ana ekran, şafak" width="200">
   <img src="docs/ekran.png" alt="Ana ekran, gündüz" width="200">
   <img src="docs/ekran-gun-batimi.png" alt="Ana ekran, gün batımı" width="200">
   <img src="docs/ekran-aksam.png" alt="Ana ekran, akşam" width="200">
+  <img src="docs/ekran-yardim.png" alt="Nasıl kullanılır? ekranı" width="200">
 </p>
 
 ## Önce ve sonra
@@ -33,6 +34,7 @@ Kullanıcı geri bildirimine göre tasarımı ve metinleri yeniledim. Soldaki il
 - **Unutulanı fark eder:** dönüş günü geçtiği hâlde açmadığın kartlar soluklaşır, 10 gün sonra "Tozlu Raf"a düşer.
 - **Yarım kalanlar:** kartlara "Son durum" ve "Sıradaki adım" yazarsın.
 - **Kartları birbirine bağla:** bağlı kartlar birbirinin ayrıntısında görünür.
+- **Nasıl kullanılır?** Takılırsan sağ üstteki "?" düğmesi üç adımda anlatır.
 - **Günün dört vakti:** renkler telefonun saatine göre şafak, gündüz, gün batımı ve akşam olur. İstersen Ayarlar → Görünüm'den birini sabitle.
 - **Yedek, takvime aktarma, hızlı ekleme:** "Ayarlar" ekranında.
 
