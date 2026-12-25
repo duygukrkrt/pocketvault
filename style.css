@@ -63,9 +63,6 @@
   --drawer-inside: #0b4777;
   --peek: #ffffff;   /* çekmeceden görünen kartlar */
   --peek-back: #d3eafa;
-  --logo: #1262a0;
-  --logo-card: #ffc936;
-  --logo-drawer: #eaf6ff;
   --shadow: 0 1px 0 rgb(18 48 74 / .04);
   --shadow-menu: 0 8px 24px -8px rgb(18 48 74 / .4);
   --backdrop: rgb(18 48 74 / .5);
@@ -114,9 +111,6 @@
   --drawer-inside: #1b2f52;
   --peek: #fffcf8;
   --peek-back: #ffe3c4;
-  --logo: #2c4672;
-  --logo-card: #ffb38a;
-  --logo-drawer: #fff3e2;
   --shadow: 0 1px 0 rgb(30 43 69 / .04);
   --shadow-menu: 0 8px 24px -8px rgb(30 43 69 / .4);
   --backdrop: rgb(30 43 69 / .5);
@@ -162,9 +156,6 @@
   --drawer-inside: #40162f;
   --peek: #fffaf3;
   --peek-back: #ffd2a6;
-  --logo: #5c2546;
-  --logo-card: #ff9838;
-  --logo-drawer: #ffe9cf;
   --shadow: 0 1px 0 rgb(56 22 43 / .04);
   --shadow-menu: 0 8px 24px -8px rgb(56 22 43 / .4);
   --backdrop: rgb(56 22 43 / .5);
@@ -210,9 +201,6 @@
   --drawer-inside: #0c1226;
   --peek: #34436f;
   --peek-back: #2a3760;
-  --logo: #2a3760;
-  --logo-card: #ffd27a;
-  --logo-drawer: #f2f0e8;
   --shadow: none;
   --shadow-menu: 0 8px 24px -8px rgb(0 0 0 / .6);
   --backdrop: rgb(5 8 20 / .65);
@@ -272,10 +260,7 @@ main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 /* ---------- Üst bölüm ---------- */
 .top { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; }
 .top p { color: var(--muted); font-size: .78rem; }
-.logo { width: 36px; height: 36px; flex: none; }
-.logo .bg { fill: var(--logo); }
-.logo .cd { fill: var(--logo-card); }
-.logo .dr { fill: var(--logo-drawer); }
+.logo { width: 40px; height: 40px; flex: none; }
 
 /* ---------- Form öğeleri ---------- */
 label { display: grid; gap: 6px; font-size: .875rem; font-weight: 600; margin-bottom: 14px; }
