@@ -310,7 +310,6 @@ button.ghost:hover { color: var(--warn); }
 .panel { margin-bottom: 16px; }
 .panel > h2 { margin-bottom: 8px; font-size: 1.1rem; }
 .panel > p { color: var(--muted); font-size: .875rem; margin-bottom: 12px; }
-.row { display: grid; gap: 0 12px; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .meta, .empty, .help { font-size: .8rem; color: var(--muted); }
 #storage-error { padding: 12px 14px; border-radius: 10px; background: var(--surface); }
@@ -390,7 +389,6 @@ body:has(main.adding) nav { display: none; }
 }
 .screen-title { margin: 4px 0 18px; font-size: 1.8rem; font-weight: 700; }
 .shelf { margin-top: 28px; }
-.shelf > .section-title { margin-top: 0; }
 /* Tozlu Raf, Arşiv: açılır-kapanır çekmece */
 /* İç içe kart olmasın: çekmece kutu değil, yalnızca üstte ince çizgi. Kartlar çekmecenin içinde tek başına durur. */
 details.shelf { border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; }
@@ -893,7 +891,6 @@ fieldset.picker legend { padding: 0; margin-bottom: 8px; font-weight: 600; font-
 .swatch input:checked + span { border-color: var(--ink); box-shadow: 0 0 0 2px var(--surface) inset; }
 .swatch.icon input:checked + span { background: var(--sand); }
 .swatch input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
-dialog .actions.spread { justify-content: space-between; }
 dialog select { width: 100%; }
 dialog .actions > .danger:first-child:not(:last-child) { margin-right: auto; }
 

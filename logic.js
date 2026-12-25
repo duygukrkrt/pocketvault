@@ -12,6 +12,7 @@
   const MAX_SNOOZE = 999;      // erteleme sayacının üst sınırı (yalnızca bozuk kayda karşı)
   const INTERVALS = [1, 3, 7, 14];   // aralıklı tekrar: gün cinsinden
   // Alanlar kullanıcıya aittir: ad, renk ve simge değiştirilebilir. Bunlar yalnızca başlangıç değerleri.
+  // Otomatik öneri sözlüğü (KEYWORDS) bu adlara bağlıdır.
   const DEFAULT_SPACES = [
     { name: 'Ders', color: 'blue', icon: 'book' },
     { name: 'Proje', color: 'green', icon: 'code' },
@@ -19,7 +20,6 @@
     { name: 'İlham', color: 'ochre', icon: 'bulb' },
     { name: 'Siber', color: 'purple', icon: 'shield' },
   ];
-  const SPACES = DEFAULT_SPACES.map((s) => s.name);   // otomatik öneri sözlüğü bu adlara bağlıdır
   const SPACE_COLORS = ['blue', 'green', 'terracotta', 'ochre', 'purple', 'teal', 'rose', 'slate'];
   const SPACE_ICONS = ['book', 'code', 'user', 'bulb', 'shield', 'briefcase', 'heart', 'star', 'home', 'music', 'camera', 'plane', 'dumbbell', 'wallet'];
   const MAX_SPACES = 8;
@@ -862,9 +862,9 @@
   }
 
   return {
-    DAY, SCHEMA_VERSION, FADE_DAYS, ARCHIVE_DAYS, MAX_SNOOZE, INTERVALS, SPACES,
-    today, startOfDay, dayDiff, dateKeyToMs, lower,
-    isDone, isOpen, isReview, isActive, isDusty, daysUntouched, fadeRatio, shouldArchive, archiveStale, rescueArchived,
+    DAY, SCHEMA_VERSION, MAX_SNOOZE, INTERVALS,
+    today, dayDiff, dateKeyToMs,
+    isDone, isReview, isActive, isDusty, fadeRatio, archiveStale,
     touch, restore, needsAnswer, dropCard, finishCard, reviewCard, canSnooze, snooze,
     daysToExam, nextInterval, nextExam, parseTags, mergeTags, allTags,
     weeklyReport, bulkSetSpace, bulkAddTags, removeByIds, buildIcs, bookmarklet, parseShare,

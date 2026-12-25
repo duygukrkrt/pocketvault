@@ -1,5 +1,9 @@
 # Değişiklik günlüğü
 
+## 3.5.1
+- Hiçbir yerde kullanılmayan kod ve ekran görüntüleri silindi. Uygulamanın görünümü ve davranışı aynı.
+- README kısaldı.
+
 ## 3.5.0
 - **"Nasıl kullanılır?" ekranı:** üç adım ve açılıp kapanan üç soru. Her ekranın sağ üstündeki "?" düğmesinden ve Ayarlar'ın en üstünden açılır, kendiliğinden açılmaz.
 - Kapatınca kaldığın ekrana dönersin, yarım yazdığın kart durur. İnternetsiz de açılır.
