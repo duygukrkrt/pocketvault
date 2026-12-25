@@ -671,6 +671,19 @@
     $('#timeline-empty').hidden = done.length > 0;
   }
 
+  /* ---------- Çekmece animasyonu ---------- */
+
+  // Kart kaydedilince çekmece açılır, kart içine iner, çekmece kapanır. Hareket azaltılmışsa oynamaz.
+  function playDrawer(card) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return Promise.resolve();
+    const box = $('#drawer-play');
+    box.querySelector('.tab').textContent = card.space;
+    box.querySelector('.drawer-title').textContent = card.title;
+    box.hidden = false;
+    return Promise.allSettled(box.getAnimations({ subtree: true }).map((a) => a.finished))
+      .then(() => { box.hidden = true; });
+  }
+
   /* ---------- Ana sayfa ---------- */
 
   // BUGÜNÜN KEŞFİ: unutulmaya yüz tutmuş bir kart; seçim günün tarihine bağlı, yenilemeyle değişmez.
@@ -934,7 +947,8 @@
     $('#search').value = '';
     showView('cards');
     update();
-    toast(`Kart eklendi. Dönüş: ${fmtDate(card.due)}.`);
+    await playDrawer(card);
+    toast(`Kart çekmecede. Dönüş: ${fmtDate(card.due)}.`);
   });
 
   /* ---------- Yedek ---------- */
