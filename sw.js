@@ -2,7 +2,8 @@
    Kart verisi burada tutulmaz; o localStorage ve IndexedDB'de kalır. */
 const CACHE = 'saklica-v3.1.0';
 const FONTS = [
-  'fonts/inter-latin-wght-normal.woff2', 'fonts/inter-latin-ext-wght-normal.woff2',
+  'fonts/bricolage-grotesque-latin-wght-normal.woff2', 'fonts/bricolage-grotesque-latin-ext-wght-normal.woff2',
+  'fonts/figtree-latin-wght-normal.woff2', 'fonts/figtree-latin-ext-wght-normal.woff2',
 ];
 const ICONS = ['icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png'];
 const SHELL = ['./', 'index.html', 'style.css', 'logic.js', 'app.js', 'icon.svg', 'manifest.webmanifest', ...ICONS, ...FONTS];

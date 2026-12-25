@@ -70,4 +70,4 @@ Kullanıcıların söylediklerine göre belirlenecek. Aklımdakiler: 5 dakikalı
 
 ## Lisans
 
-MIT. Ayrıntı için [LICENSE](LICENSE). Yazı tipi Inter'in lisansı `fonts` klasöründedir.
+MIT. Ayrıntı için [LICENSE](LICENSE). Yazı tiplerinin (Bricolage Grotesque ve Figtree) lisansları `fonts` klasöründedir.

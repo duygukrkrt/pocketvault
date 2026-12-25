@@ -599,7 +599,7 @@ test.describe('ana sayfa ve yeni arayüz', () => {
       await document.fonts.ready;
       return [...document.fonts].filter((f) => f.status === 'loaded').map((f) => `${f.family}`);
     });
-    expect(loaded.some((f) => f.includes('Inter'))).toBe(true);
+    for (const family of ['Bricolage Grotesque', 'Figtree']) expect(loaded.some((f) => f.includes(family)), family).toBe(true);
     expect(external).toEqual([]);
   });
 
