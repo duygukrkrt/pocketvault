@@ -1,6 +1,6 @@
 {
   "name": "saklica",
-  "version": "3.4.0",
+  "version": "3.5.0",
   "description": "Saklıca: aklında kalanlar, burada. Kaydettiklerini unutturmayan kart kutusu. Kurulum gerektirmez.",
   "license": "MIT",
   "private": true,
@@ -16,5 +16,5 @@
   "devDependencies": {
     "@playwright/test": "^1.66.0"
   },
-  "homepage": "https://duygukrkrt.github.io/pocketvault/"
+  "homepage": "https://duygukrkrt.github.io/saklica/"
 }
