@@ -1,5 +1,13 @@
 # Değişiklik günlüğü
 
+## 3.2.0
+- **Çekmece teması:** kartların üstünde alan etiketi, altta kulplu çekmece menü. Sıradaki iki kart ana sayfada çekmeceden görünür.
+- **Gündüz ve akşam görünümü:** 07.00-19.00 arası gündüz, sonrası akşam. Ayarlar → Görünüm'den Otomatik, Gündüz ya da Akşam seçilir.
+- Kaydet düğmesinde "Çekmeceye koy" yazar. Kart kaydedilince çekmece açılıp kapanır; hareketi azaltma ayarı açıksa oynamaz.
+- Yeni kart formunda alan, formun üstündeki etiketten seçilir.
+- Başlıklarda Bricolage Grotesque, diğer yerlerde Figtree. Uygulama ikonu yenilendi.
+- Birim testleri 84, tarayıcı testleri 82.
+
 ## 3.1.0
 - **Günü gelen kart nedenini sorar:** "Bunu şunun için saklamıştın. Hâlâ lazım mı?" Cevaplar: Şimdi bakıyorum (link varsa açar), Sonra (yarın, 3 gün, 1 hafta), Artık gerekmiyor (arşive kalkar, silinmez).
 - İki kez erteleme sınırı kalktı; kart kaç kez ertelendiğini söyler.

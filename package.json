@@ -1,13 +1,13 @@
 {
   "name": "saklica",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "description": "Saklıca: aklında kalanlar, burada. Kaydettiklerini unutturmayan kart kutusu. Kurulum gerektirmez.",
   "license": "MIT",
   "private": true,
   "scripts": {
     "test": "node --test",
     "e2e": "playwright test",
-    "check": "node --check logic.js && node --check app.js && node --check sw.js && node --check e2e/serve.js",
+    "check": "node --check theme.js && node --check logic.js && node --check app.js && node --check sw.js && node --check e2e/serve.js",
     "serve": "node e2e/serve.js"
   },
   "engines": {

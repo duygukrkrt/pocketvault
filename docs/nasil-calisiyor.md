@@ -16,10 +16,11 @@
 | `index.html` | Sayfanın iskeleti: ekranlar, form, pencereler. |
 | `style.css` | Görünüm. Renkler ve yazı boyutları en üstteki değişkenlerde. |
 | `logic.js` | Saf mantık: tekrar aralıkları, hangi kart bugün çıkar, Tozlu Raf, haftalık özet, yedek. Ekrana dokunmaz. |
+| `theme.js` | Gündüz ve akşam görünümü: saate ya da seçime göre renkleri değiştirir. |
 | `app.js` | Arayüz: düğmeler, form, listeler, kayıt. `logic.js`'i çağırır. |
 | `sw.js` | Çevrimdışı önbellek. |
 | `manifest.webmanifest` | "Ana ekrana ekle" için ad, renk ve ikonlar. |
-| `tests/` ve `e2e/` | Birim testleri (80) ve tarayıcıda çalışan testler (77). |
+| `tests/` ve `e2e/` | Birim testleri (84) ve tarayıcıda çalışan testler (82). |
 
 ## Verdiğim iki teknik karar
 
