@@ -284,13 +284,17 @@
     return days === 1 ? 'Yarın' : fmtDate(card.due);
   }
 
-  // Kartın tek ayrıntı satırı: alan · tarih, varsa sınava kalan gün. Parçalar bölünmez.
-  function metaLine(card, parts, now) {
+  // Kartın üstündeki etiket: alanın adı, dosya ayracı gibi kartın tepesinde durur
+  function tabNode(card) {
+    const tab = el('p', '', 'tab');
+    tab.append(el('span', card.space));
+    return tab;
+  }
+
+  // Kartın ayrıntı satırı: tarih, varsa sınava kalan gün. Parçalar bölünmez.
+  function metaLine(card, text, now) {
     const line = el('p', '', 'meta');
-    [card.space, ...parts].forEach((part, i, all) => {
-      if (i) line.append(' ');
-      line.append(el('span', i < all.length - 1 ? `${part} ·` : part, 'part'));
-    });
+    line.append(el('span', text, 'part'));
     const left = PV.isActive(card) ? PV.daysToExam(card, now) : null;
     if (left !== null) {
       line.append(' ', el('span', left === 0 ? 'Sınav bugün' : `Sınava ${left} gün`, left <= 3 ? 'chip exam urgent' : 'chip exam'));
@@ -350,6 +354,7 @@
     const heading = el('h2');
     const head = el('div', '', 'card-head');
     head.append(heading, ...face.filter(Boolean));
+    li.prepend(tabNode(card));
     li.append(head);
     if (!extra.length || selecting) { heading.textContent = card.title; return; }
 
@@ -397,7 +402,8 @@
     if (card.archived) li.classList.add('archived');
     if (card.due <= PV.today(now)) li.classList.add('is-due');
     const asking = PV.needsAnswer(card, now);
-    addFace(li, card, [asking ? el('p', 'Bunu şunun için saklamıştın:', 'why') : null, el('p', card.reason, 'reason'), metaLine(card, [dueText(card, now)], now)],
+    li.classList.toggle('asking', asking);
+    addFace(li, card, [asking ? el('p', 'Bunu şunun için saklamıştın:', 'why') : null, el('p', card.reason, 'reason'), metaLine(card, dueText(card, now), now)],
       [bodyNode(card), progressNode(card), card.fileName ? fileNode(card) : null, tagsNode(card), relatedNode(card)]);
 
     const actions = el('div', '', 'actions');
@@ -454,7 +460,7 @@
     li.classList.add('review');
     const due = card.due <= PV.today(now);
     li.append(el('p', `Tekrar ${card.step + 1}/${INTERVALS.length}`, 'kicker'));
-    addFace(li, card, [el('p', card.reason, 'reason'), metaLine(card, [dueText(card, now)], now)],
+    addFace(li, card, [el('p', card.reason, 'reason'), metaLine(card, dueText(card, now), now)],
       [tagsNode(card), relatedNode(card)]);
     const actions = el('div', '', 'actions');
     if (due) {
@@ -480,7 +486,7 @@
     const repeat = !card.repeat ? null : el('p', card.mastered
       ? `Ustalaştın · ${INTERVALS.length}/${INTERVALS.length} tekrar`
       : `Tekrar ${card.step}/${INTERVALS.length} · sonraki: ${fmtDate(card.due)}`, 'meta');
-    addFace(li, card, [el('p', card.outcome, 'body'), metaLine(card, [new Date(card.doneAt).toLocaleDateString('tr-TR')], Date.now())],
+    addFace(li, card, [el('p', card.outcome, 'body'), metaLine(card, new Date(card.doneAt).toLocaleDateString('tr-TR'), Date.now())],
       [el('p', `Neden: ${card.reason}`), bodyNode(card), repeat, tagsNode(card), relatedNode(card)]);
     const menu = moreMenu(card, () => editFinishedCard(card));
     menu.classList.add('corner');
@@ -706,12 +712,14 @@
     const exam = PV.nextExam(cards, now);
     const examLine = exam ? ` · ${exam.days === 0 ? 'Sınav bugün' : `Sınava ${exam.days} gün`}` : '';
     $('#home-date').textContent = new Date(now).toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' });
-    $('#home-lead').textContent = (due.length ? `${due.length} kart bekliyor` : cards.length ? 'Bekleyen kart yok' : 'Henüz kart yok') + examLine;
+    $('#home-lead').textContent = (due.length ? `Çekmecende ${due.length} kart seni bekliyor` : cards.length ? 'Bekleyen kart yok' : 'Henüz kart yok') + examLine;
 
     renderDiscover(now);
 
     const active = PV.groups(cards, { now }).list;
     $('#home-list').replaceChildren(...due.slice(0, HOME_LIMIT).map((c) => nodeFor(c, now)));
+    if (due.length) $('#home-list').firstElementChild.classList.add('lead');   // günün ilk kartı öne çıkar
+    renderPeek(active.filter((c) => !due.includes(c)), now);
     $('#home-all').hidden = !active.length;
     $('#home-view').classList.toggle('no-cards', !cards.length);
     const empty = $('#home-empty');
@@ -721,8 +729,22 @@
       for (const t of ['Kaydet: başlık ve neden yeter.', 'Ne zaman döneceğini seç.', 'Günü gelince burada çıkar (bildirim yok; telefon için Ayarlar → Telefonda hatırlatma). Bitirince tek cümle not yaz.']) steps.append(el('li', t));
       empty.replaceChildren(el('h3', 'Saklıca nasıl çalışır?'), steps, actionRow(button('İlk kartını ekle', () => { showView('cards'); showForm(true); }, 'primary')));
     } else if (!due.length) {
-      empty.replaceChildren(el('p', active.length ? `Sıradaki: ${active[0].title} (${dueText(active[0], now).toLocaleLowerCase('tr')})` : 'Yeni bir kart ekleyebilirsin.'));
+      empty.hidden = active.length > 0;   // sıradaki kartlar çekmeceden görünür
+      empty.replaceChildren(el('p', 'Yeni bir kart ekleyebilirsin.'));
     }
+  }
+
+  // Çekmeceden görünen kartlar: günü henüz gelmemiş ilk iki kart, en yakını önde. Dokununca karta gidilir.
+  function renderPeek(next, now) {
+    const soon = [...next].sort((a, b) => a.due.localeCompare(b.due)).slice(0, 2);
+    $('#home-peek').hidden = !soon.length;
+    $('#home-peek').replaceChildren(...soon.map((card) => {
+      const li = el('li');
+      const open = button('', () => focusCard(card.id), 'peek-card');
+      open.append(el('span', card.title, 'peek-title'), ' ', el('span', dueText(card, now), 'peek-due'));
+      li.append(open);
+      return li;
+    }));
   }
 
   // Daha önce kullandığın etiketler tek tıkla eklenir
@@ -758,7 +780,7 @@
     $('#link-search').value = '';
     renderLinkField();
     $('#form-title').textContent = card ? 'Kartı düzenle' : 'Yeni kart';
-    $('#form-submit').textContent = card ? 'Değişiklikleri kaydet' : 'Kartı ekle';
+    $('#form-submit').textContent = card ? 'Değişiklikleri kaydet' : 'Çekmeceye koy';
     // Ek alanlar: yalnızca düzenlenen kartta doluysa açık gelir
     $('#more-fields').open = Boolean(card && (card.tags.length || card.examAt || card.lastState || card.nextStep || card.fileName || card.links.length));
     const hasFile = Boolean(card && card.fileName);
@@ -801,6 +823,7 @@
   function formError(message) {
     $('#form-error').textContent = message;
     $('#form-error').hidden = !message;
+    if (message) $('#form-error').scrollIntoView({ block: 'nearest' });
   }
 
   // Hazır seçenekler (yarın, 3 gün, 1 hafta) tarihi kendisi yazar; "Tarih seç" takvimi açar.
