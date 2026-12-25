@@ -5,6 +5,7 @@
   const KEY = 'pocketvault.v2';
   const OLD_KEY = 'pocketvault.cards';   // v1 kayıtları; göç sonrası silinmez, yedek olarak kalır
   const SEEDED_KEY = 'pocketvault.seeded';
+  const HELP_KEY = 'pocketvault.help';   // 'new': ilk kez açan, yardımı görmemiş; 'seen': yardımı açmış
   const MAX_FILE = 5 * 1024 * 1024;      // karta en fazla 5 MB belge eklenir
   const MAX_IMPORT = 60 * 1024 * 1024;   // içe aktarılan yedek dosyası üst sınırı
   // Yeni sekmede açılması güvenli türler. Diğerleri (örneğin .html, .svg) indirilir, çünkü
@@ -64,6 +65,7 @@
     try {
       if (!localStorage.getItem(SEEDED_KEY)) {
         localStorage.setItem(SEEDED_KEY, '1');
+        localStorage.setItem(HELP_KEY, 'new');
         needsSave = true;
         return PV.sampleCards();
       }
@@ -1565,6 +1567,27 @@
     input.addEventListener('change', () => Theme.set(input.value));
   });
 
+  /* ---------- Nasıl kullanılır? ---------- */
+
+  // Yardım, açık ekranın üstünde ayrı bir pencerede açılır: alttaki ekran ve yarım form değişmez.
+  const help = $('#help');
+  function showHelpLink() {
+    let state = null;
+    try { state = localStorage.getItem(HELP_KEY); } catch { /* yoksay */ }
+    $('#help-link').hidden = state !== 'new';
+  }
+  document.querySelectorAll('[data-help]').forEach((b) => b.addEventListener('click', () => {
+    help.showModal();
+    help.scrollTop = 0;
+  }));
+  $('#help-close').addEventListener('click', () => help.close());
+  // Bağlantı kapanınca gizlenir ki odak, açan düğmeye dönebilsin
+  help.addEventListener('close', () => {
+    try { localStorage.setItem(HELP_KEY, 'seen'); } catch { /* yoksay */ }
+    showHelpLink();
+  });
+  showHelpLink();
+
   /* ---------- Bağlantılar ---------- */
 
   document.querySelectorAll('[data-view]').forEach((b) =>
@@ -1587,7 +1610,7 @@
   // Klavye kısayolları: / arama, N yeni kart. Yazı yazarken ya da pencere açıkken çalışmaz.
   document.addEventListener('keydown', (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
-    if (dialog.open || event.target.closest('input, textarea, select, [contenteditable]')) return;
+    if (document.querySelector('dialog[open]') || event.target.closest('input, textarea, select, [contenteditable]')) return;
     if (event.key === '/') {
       event.preventDefault();
       showView('cards');

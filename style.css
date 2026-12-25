@@ -262,6 +262,11 @@ main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .top p { color: var(--muted); font-size: .78rem; }
 .logo { width: 40px; height: 40px; flex: none; }
 
+.help-button {
+  flex: none; width: 46px; height: 46px; margin-left: auto; padding: 0; border: 2px solid var(--accent); border-radius: 50%;
+  background: var(--surface); color: var(--accent); font-size: 1.35rem; font-weight: 700; line-height: 1;
+}
+
 /* ---------- Form öğeleri ---------- */
 label { display: grid; gap: 6px; font-size: .875rem; font-weight: 600; margin-bottom: 14px; }
 label .opt { font-weight: 400; color: var(--muted); font-size: .8rem; }
@@ -657,6 +662,48 @@ body.has-bulk .toast { bottom: calc(210px + env(safe-area-inset-bottom)); }
   font-weight: 600; text-decoration: none; cursor: grab;
 }
 
+/* ---------- Nasıl kullanılır? ---------- */
+#help-link { margin: 2px 0 0 -4px; font-size: .9rem; }
+.setting-link {
+  display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 16px 4px;
+  border: 0; border-top: 1px solid var(--line); border-radius: 0; color: var(--ink); font: 650 1rem/1.2 var(--display); text-align: left;
+}
+.setting-link::after {
+  content: ""; width: 8px; height: 8px; margin-right: 8px; border: solid var(--muted); border-width: 2px 2px 0 0; transform: rotate(45deg);
+}
+/* Bütün ekranı kaplar; altındaki ekran ve yarım kalan form olduğu gibi bekler */
+dialog.help-screen {
+  --muted: var(--ground-muted); --line: var(--ground-line); --link: var(--ground-link);
+  width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none;
+  overflow-y: auto; overscroll-behavior: contain;
+  background: linear-gradient(var(--ground-1), var(--ground-2) 34%, var(--ground-3) 66%, var(--ground-4));
+}
+.help-page { max-width: 640px; margin: 0 auto; padding: 24px 20px calc(32px + env(safe-area-inset-bottom)); }
+.help-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.help-head h2 { margin: 0; font-size: 1.8rem; font-weight: 700; }
+.help-steps { display: grid; gap: 10px; margin-bottom: 18px; }
+.help-steps .panel { display: flex; align-items: center; gap: 14px; margin: 0; padding: 16px; border-radius: 14px; }
+.help-steps svg { flex: none; width: 60px; height: 60px; }
+.help-screen h3 { font: 700 1.1rem/1.35 var(--sans); letter-spacing: 0; }
+.help-screen p { color: var(--muted); font-size: .94rem; line-height: 1.45; }
+.help-screen p strong { color: var(--ink); }
+.help-screen .tile { fill: var(--peek-back); }
+.help-screen .hi { fill: var(--highlight); }
+.help-screen .main { fill: var(--accent); }
+.help-screen .grip { fill: var(--accent-ink); }
+.help-screen .on { fill: none; stroke: var(--accent-ink); stroke-width: 3.5; stroke-linecap: round; }
+.help-screen .sheet { fill: var(--surface); stroke: var(--accent); stroke-width: 3; }
+.help-screen .rule { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; }
+:root[data-theme="evening"] .help-screen .hi { fill: var(--ink); }
+.help-questions { margin: 0; padding: 2px 16px; border-radius: 14px; }
+.help-questions .setting:first-child { border-top: 0; }
+.help-questions .setting:last-child { border-bottom: 0; }
+.help-questions .setting > summary { padding-inline: 0; }
+.help-questions .setting-body { padding: 0 0 14px; }
+.help-questions .setting-body p { margin: 0; }
+.help-questions .setting-body p + p { margin-top: 4px; }
+.help-questions h3 { font-size: 1rem; font-weight: 600; }
+
 /* ---------- Dialog, toast ---------- */
 dialog { width: min(440px, calc(100% - 32px)); margin: auto; color: var(--ink); }
 dialog::backdrop { background: var(--backdrop); }
@@ -739,7 +786,7 @@ nav #add-button:hover { background: var(--highlight); color: var(--highlight-ink
 /* ---------- Dar ekran ---------- */
 @media (max-width: 600px) {
   /* Diyalog alttan kayan çekmece gibi açılır */
-  dialog { width: 100%; max-width: none; margin: auto 0 0; border-radius: 22px 22px 0 0; padding-bottom: calc(22px + env(safe-area-inset-bottom)); }
+  dialog:not(.help-screen) { width: 100%; max-width: none; margin: auto 0 0; border-radius: 22px 22px 0 0; padding-bottom: calc(22px + env(safe-area-inset-bottom)); }
 }
 @media (max-width: 380px) {
   nav { padding-inline: 4px; gap: 1px; }
@@ -755,6 +802,9 @@ nav #add-button:hover { background: var(--highlight); color: var(--highlight-ink
     margin-bottom: 32px; padding-bottom: 16px; border-bottom: 1px solid var(--line);
   }
   .top { margin-bottom: 0; }
+  /* "?" düğmesi menünün sağında, ekranın sağ üstünde durur */
+  .rail { position: relative; padding-right: 62px; }
+  .help-button { position: absolute; right: 0; top: 4px; }
   main { width: 100%; max-width: 680px; margin: 0 auto; }
 
   nav { position: static; display: flex; align-items: center; gap: 4px; height: auto; padding: 6px; border-radius: 14px; }
