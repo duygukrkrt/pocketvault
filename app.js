@@ -1559,7 +1559,7 @@
 
   /* ---------- Görünüm ---------- */
 
-  // Otomatik, Gündüz, Akşam: seçimi theme.js saklar ve uygular
+  // Otomatik ya da dört vakitten biri: seçimi theme.js saklar ve uygular
   $('#theme-options').querySelectorAll('input').forEach((input) => {
     input.checked = input.value === Theme.choice;
     input.addEventListener('change', () => Theme.set(input.value));

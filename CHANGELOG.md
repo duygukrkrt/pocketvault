@@ -1,5 +1,13 @@
 # Değişiklik günlüğü
 
+## 3.3.0
+- **Günün dört vakti:** yeşil tema kalktı. Renkler telefonun saatine göre değişir: şafak (05.00), gündüz (07.00), gün batımı (17.00), akşam (19.00).
+- Zemin yukarıdan aşağı geçişlidir ve sayfa kayınca kaymaz.
+- Uygulama açıkken vakit değişirse renkler 2 saniyede geçer; hareketi azaltma ayarı açıksa hemen değişir.
+- Ayarlar → Görünüm'de beş seçenek var. Daha önce yapılan seçim korunur.
+- Solan kartlar saydamlaşmıyor, yazıları okunaklı kalıyor.
+- Birim testleri 85, tarayıcı testleri 89.
+
 ## 3.2.1
 - Örnek türev kartındaki "Cuma günü vize var" yazısı düzeltildi, sınav tarihiyle çelişmiyor.
 - "Örnek kartlar yüklü" kutusu yalnızca ana sayfada görünür.

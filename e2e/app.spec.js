@@ -1313,45 +1313,105 @@ test.describe('geri bildirim formu', () => {
 });
 
 test.describe('çekmece teması', () => {
-  const PAPER = { day: 'rgb(246, 240, 226)', evening: 'rgb(18, 26, 51)' };
-  const paper = (page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const TOP = { dawn: 'rgb(185, 208, 234)', day: 'rgb(143, 205, 246)', sunset: 'rgb(255, 214, 147)', evening: 'rgb(18, 26, 51)' };
+  const top = (page) => page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
   const barColor = (page) => page.locator('meta[name="theme-color"]').getAttribute('content');
   const pick = (page, name) => page.getByRole('radio', { name, exact: true }).check();
   const setClock = (page, time) => page.clock.install({ time: new Date(`2026-12-25T${time}+03:00`) });
 
-  test('otomatik: uygulama açıkken 19.00\'da akşama, 07.00\'de gündüze geçer', async ({ page }) => {
-    await setClock(page, '18:58:00');
+  test('otomatik: uygulama açıkken dört vakit sırayla gelir, durum çubuğu da uyar', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await setClock(page, '04:58:00');
     await openHome(page);
-    expect(await paper(page)).toBe(PAPER.day);
-    expect(await barColor(page)).toBe('#F6F0E2');
-    await page.clock.fastForward('03:00');
-    await expect.poll(() => paper(page)).toBe(PAPER.evening);
-    expect(await barColor(page)).toBe('#121A33');
-    await page.clock.fastForward('12:00:00');
-    await expect.poll(() => paper(page)).toBe(PAPER.day);
+    expect(await top(page)).toBe(TOP.evening);
+    for (const [wait, name, bar] of [
+      ['03:00', 'dawn', '#B9D0EA'], ['02:00:00', 'day', '#8FCDF6'], ['10:00:00', 'sunset', '#FFD693'], ['02:00:00', 'evening', '#121A33'],
+    ]) {
+      await page.clock.fastForward(wait);
+      expect(await top(page), name).toBe(TOP[name]);
+      expect(await barColor(page)).toBe(bar);
+    }
   });
 
-  test('görünüm ayarı: ilk seçenek Otomatik, seçim hatırlanır, kartlara dokunmaz', async ({ page }) => {
+  test('vakit değişince renkler yaklaşık 2 saniyede geçer', async ({ page }) => {
+    await setClock(page, '16:59:00');
+    await openHome(page);
+    await page.clock.fastForward('01:01');
+    const shift = await page.evaluate(() => document.documentElement.getAnimations()
+      .filter((a) => a.transitionProperty === '--ground-1').map((a) => a.effect.getTiming().duration));
+    expect(shift).toEqual([2000]);
+    await expect.poll(() => top(page)).toBe(TOP.sunset);
+    await page.clock.fastForward('00:03');
+    await expect(page.locator('html')).not.toHaveClass(/theme-shift/);
+  });
+
+  test('hareketi azaltma açıksa renkler hemen değişir', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await setClock(page, '16:59:00');
+    await openHome(page);
+    await page.clock.fastForward('01:01');
+    expect(await top(page)).toBe(TOP.sunset);
+    expect(await page.evaluate(() => document.documentElement.getAnimations().length)).toBe(0);
+  });
+
+  test('görünüm ayarı: beş seçenek, seçim hatırlanır, kartlara dokunmaz', async ({ page }) => {
     await setClock(page, '12:00:00');
     await openHome(page);
     const before = await page.evaluate(() => localStorage.getItem('pocketvault.v2'));
     await goMore(page);
-    const options = page.locator('#theme-options input');
-    await expect(options).toHaveCount(3);
-    await expect(options.first()).toHaveValue('auto');
-    await expect(options.first()).toBeChecked();
-    await pick(page, 'Akşam');
-    expect(await paper(page)).toBe(PAPER.evening);
-    await page.reload();
-    expect(await paper(page)).toBe(PAPER.evening);
-    await expect(page.locator('#theme-options input[value=evening]')).toBeChecked();
-    await goMore(page);
+    await expect(page.locator('#theme-options label')).toHaveText(['Otomatik', 'Şafak', 'Gündüz', 'Gün batımı', 'Akşam']);
+    await expect(page.locator('#theme-options input').first()).toBeChecked();
+    for (const [label, name] of [['Şafak', 'dawn'], ['Gün batımı', 'sunset'], ['Akşam', 'evening']]) {
+      await pick(page, label);
+      expect(await top(page)).toBe(TOP[name]);
+      await page.reload();
+      expect(await top(page)).toBe(TOP[name]);
+      await goMore(page);
+      await expect(page.getByRole('radio', { name: label, exact: true })).toBeChecked();
+    }
     await pick(page, 'Otomatik');
-    expect(await paper(page)).toBe(PAPER.day);
+    expect(await top(page)).toBe(TOP.day);
     expect(await page.evaluate(() => localStorage.getItem('pocketvault.v2'))).toBe(before);
   });
 
-  test('iki görünümde düzen aynıdır; öne çıkan kart akşam sarıdır', async ({ page }) => {
+  test('önceki sürümde yapılan seçim korunur', async ({ page }) => {
+    await setClock(page, '12:00:00');
+    await page.addInitScript(() => localStorage.setItem('pocketvault.theme', 'evening'));
+    await openHome(page);
+    expect(await top(page)).toBe(TOP.evening);
+  });
+
+  test('zemin sabittir, sayfa kayınca kaymaz; dar ekranda taşma olmaz', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await openHome(page);
+    expect(await page.evaluate(() => getComputedStyle(document.body, '::before').position)).toBe('fixed');
+    await goMore(page);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    expect(await page.evaluate(() => [...document.querySelectorAll('#theme-options span')].every((n) => n.scrollWidth <= n.clientWidth))).toBe(true);
+  });
+
+  test('zeminin üstündeki yazılar dört vakitte de okunaklıdır (kontrast en az 4,5)', async ({ page }) => {
+    await openHome(page);
+    for (const name of Object.keys(TOP)) {
+      const worst = await page.evaluate((theme) => {
+        Theme.set(theme);
+        const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+        const root = getComputedStyle(document.documentElement);
+        const light = (token) => {
+          ctx.fillStyle = root.getPropertyValue(token).trim();
+          ctx.fillRect(0, 0, 1, 1);
+          const [r, g, b] = [...ctx.getImageData(0, 0, 1, 1).data].map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        const ratio = (a, b) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05);
+        return Math.min(...['--ink', '--ground-ink', '--ground-muted', '--ground-link']
+          .flatMap((text) => [1, 2, 3, 4].map((n) => ratio(text, `--ground-${n}`))));
+      }, name);
+      expect(worst, name).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  test('dört vakitte düzen aynıdır; öne çıkan kart akşam sarıdır', async ({ page }) => {
     await openHome(page);
     const layout = () => page.evaluate(() => [...document.querySelectorAll('#home-view *, nav *')].map((n) => {
       const b = n.getBoundingClientRect();
@@ -1359,8 +1419,10 @@ test.describe('çekmece teması', () => {
     }));
     await page.evaluate(() => Theme.set('day'));
     const day = await layout();
-    await page.evaluate(() => Theme.set('evening'));
-    expect(await layout()).toEqual(day);
+    for (const name of ['dawn', 'sunset', 'evening']) {
+      await page.evaluate((theme) => Theme.set(theme), name);
+      expect(await layout(), name).toEqual(day);
+    }
     await expect(page.locator('#home-list > li').first()).toHaveCSS('background-color', 'rgb(255, 210, 122)');
   });
 

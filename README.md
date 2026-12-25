@@ -9,8 +9,10 @@ Kartı kaydederken nedenini yazarsın, bir dönüş tarihi seçersin. O gün kar
 **Dene:** https://duygukrkrt.github.io/pocketvault/
 
 <p>
-  <img src="docs/ekran.png" alt="Saklıca ana ekranı, gündüz görünümü" width="320">
-  <img src="docs/ekran-aksam.png" alt="Saklıca ana ekranı, akşam görünümü" width="320">
+  <img src="docs/ekran-safak.png" alt="Ana ekran, şafak" width="200">
+  <img src="docs/ekran.png" alt="Ana ekran, gündüz" width="200">
+  <img src="docs/ekran-gun-batimi.png" alt="Ana ekran, gün batımı" width="200">
+  <img src="docs/ekran-aksam.png" alt="Ana ekran, akşam" width="200">
 </p>
 
 ## Önce ve sonra
@@ -31,7 +33,7 @@ Kullanıcı geri bildirimine göre tasarımı ve metinleri yeniledim. Soldaki il
 - **Unutulanı fark eder:** dönüş günü geçtiği hâlde açmadığın kartlar soluklaşır, 10 gün sonra "Tozlu Raf"a düşer.
 - **Yarım kalanlar:** kartlara "Son durum" ve "Sıradaki adım" yazarsın.
 - **Kartları birbirine bağla:** bağlı kartlar birbirinin ayrıntısında görünür.
-- **Gündüz ve akşam görünümü:** telefonun saatine göre 07.00 ve 19.00'da kendiliğinden değişir. İstersen Ayarlar → Görünüm'den birini sabitle.
+- **Günün dört vakti:** renkler telefonun saatine göre şafak, gündüz, gün batımı ve akşam olur. İstersen Ayarlar → Görünüm'den birini sabitle.
 - **Yedek, takvime aktarma, hızlı ekleme:** "Ayarlar" ekranında.
 
 ## Kullanmak
@@ -56,7 +58,7 @@ npm test      # birim testleri (Node 20+)
 npm run e2e   # tarayıcı testleri (Playwright)
 ```
 
-`logic.js` saf mantığı, `theme.js` gündüz ve akşam görünümünü, `app.js` arayüzü taşır. Testler üç farklı saat diliminde çalışır.
+`logic.js` saf mantığı, `theme.js` günün dört vaktini, `app.js` arayüzü taşır. Testler üç farklı saat diliminde çalışır.
 
 > Uygulama eskiden PocketVault adıyla geliştirildi. Eski kullanıcıların kartları kaybolmasın diye depolama anahtarları (`pocketvault.*`) bilerek değiştirilmedi.
 

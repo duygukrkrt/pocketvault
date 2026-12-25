@@ -2,7 +2,7 @@
 
 Düz HTML, CSS ve JavaScript ile yazılmış bir kart kutusu. Derleme yok.
 
-- `logic.js`: saf mantık. `theme.js`: gündüz ve akşam görünümü. `app.js`: arayüz ve depolama.
+- `logic.js`: saf mantık. `theme.js`: günün dört vaktine göre görünüm. `app.js`: arayüz ve depolama.
 - Testler: `npm test` (birim) ve `npm run e2e` (tarayıcı).
 - `localStorage` anahtarları (`pocketvault.*`) değiştirilmez, yoksa kullanıcıların kartları kaybolur.
 - Uygulamanın içindeki yazılar Türkçedir.
