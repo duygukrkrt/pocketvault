@@ -70,7 +70,7 @@ async function clearSamples(page) {
 }
 
 async function addCard(page, { title, reason = 'Deneme için', body = '', space = 'Ders', tags = '', exam = '', when = null }) {
-  await page.getByRole('button', { name: 'Kart ekle' }).click();
+  await page.getByRole('button', { name: 'Yeni kart' }).click();
   await page.fill('input[name=title]', title);
   await page.fill('input[name=reason]', reason);
   await openMore(page);
@@ -144,7 +144,7 @@ test.describe('kart akışı', () => {
 
   test('yeni kart: öneri, etiket, sınav tarihi ve rozetler', async ({ page }) => {
     await open(page);
-    await page.getByRole('button', { name: 'Kart ekle' }).click();
+    await page.getByRole('button', { name: 'Yeni kart' }).click();
     await page.fill('input[name=title]', 'SQL injection notları');
     await page.fill('input[name=reason]', 'Siber ödevi için');
     await page.fill('textarea[name=body]', 'https://www.youtube.com/watch?v=abc');
@@ -169,7 +169,7 @@ test.describe('kart akışı', () => {
 
   test('sınav tarihi geçmişte olamaz', async ({ page }) => {
     await open(page);
-    await page.getByRole('button', { name: 'Kart ekle' }).click();
+    await page.getByRole('button', { name: 'Yeni kart' }).click();
     await page.fill('input[name=title]', 'x');
     await page.fill('input[name=reason]', 'y');
     await openMore(page);
@@ -495,7 +495,7 @@ test.describe('ana sayfa ve yeni arayüz', () => {
 
   test('yeni kart formu: dört alan görünür, "Ne zaman?" seçenekleri tarihi yazar', async ({ page }) => {
     await open(page);
-    await page.getByRole('button', { name: 'Kart ekle' }).click();
+    await page.getByRole('button', { name: 'Yeni kart' }).click();
     await expect(page.locator('textarea[name=body]')).toBeVisible();
     await expect(page.locator('input[name=examAt]')).toBeHidden();
     await expect(page.locator('input[name=due]')).toBeHidden();
@@ -548,7 +548,7 @@ test.describe('ana sayfa ve yeni arayüz', () => {
     await open(page);
     await clearSamples(page);
     await addCard(page, { title: 'Sonra bakılacak' });
-    await page.getByRole('button', { name: 'Kart ekle' }).click();
+    await page.getByRole('button', { name: 'Yeni kart' }).click();
     await page.fill('input[name=title]', 'Erken dönülecek');
     await page.fill('input[name=reason]', 'Önce');
     await page.getByLabel('Tarih seç').check();
@@ -624,6 +624,21 @@ test.describe('ana sayfa ve yeni arayüz', () => {
     expect(manifest.icons.some((i) => i.purpose === 'maskable')).toBe(true);
   });
 
+  test('alt menüde "Yeni kart" yazar ve dar ekranda taşmaz', async ({ page }) => {
+    for (const width of [320, 360, 390]) {
+      await page.setViewportSize({ width, height: 700 });
+      await openHome(page);
+      await expect(page.locator('#add-button')).toHaveText('Yeni kart');
+      const fit = await page.evaluate(() => {
+        const boxes = [...document.querySelectorAll('nav button')].map((b) => b.getBoundingClientRect());
+        return boxes.every((b, i) => b.left >= 0 && b.right <= innerWidth && (!i || b.left >= boxes[i - 1].right))
+          && [...document.querySelectorAll('nav button')].every((b) => b.scrollWidth <= b.clientWidth)
+          && document.documentElement.scrollWidth <= innerWidth;
+      });
+      expect(fit, `${width}px`).toBe(true);
+    }
+  });
+
   test('geniş ekranda menü üstte yatay, içerik ortada tek sütun', async ({ browser }) => {
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     const page = await context.newPage();
@@ -683,7 +698,7 @@ test.describe('kart düzenleme', () => {
     await expect(page.locator('#card-list > li', { hasText: 'Sabit kart' })).toBeVisible();
     expect((await readCards(page))[0].title).toBe('Sabit kart');
 
-    await page.getByRole('button', { name: 'Kart ekle' }).click();
+    await page.getByRole('button', { name: 'Yeni kart' }).click();
     await expect(page.locator('#form-title')).toHaveText('Yeni kart');
     await expect(page.locator('#form-submit')).toHaveText('Çekmeceye koy');
     await expect(page.locator('input[name=title]')).toHaveValue('');
@@ -737,7 +752,7 @@ test.describe('kart düzenleme', () => {
   test('belge kaldırılır; belge adı karttan silinir', async ({ page }) => {
     await open(page);
     await clearSamples(page);
-    await page.getByRole('button', { name: 'Kart ekle' }).click();
+    await page.getByRole('button', { name: 'Yeni kart' }).click();
     await page.fill('input[name=title]', 'Belgeli kart');
     await page.fill('input[name=reason]', 'Deneme');
     await page.setInputFiles('input[name=file]', { name: 'ders-notu.txt', mimeType: 'text/plain', buffer: Buffer.from('merhaba') });
@@ -759,7 +774,7 @@ test.describe('kart düzenleme', () => {
   test('yeni belge seçilirse belge değişir', async ({ page }) => {
     await open(page);
     await clearSamples(page);
-    await page.getByRole('button', { name: 'Kart ekle' }).click();
+    await page.getByRole('button', { name: 'Yeni kart' }).click();
     await page.fill('input[name=title]', 'Değişen belge');
     await page.fill('input[name=reason]', 'Deneme');
     await page.setInputFiles('input[name=file]', { name: 'eski.txt', mimeType: 'text/plain', buffer: Buffer.from('eski') });
@@ -891,7 +906,7 @@ test.describe('kendi alanların', () => {
     await page.locator('dialog[open]').getByLabel('Alanın adı').fill('Güvenlik');
     await page.locator('dialog[open]').getByRole('button', { name: 'Kaydet' }).click();
     await page.getByRole('button', { name: 'Kartlar', exact: true }).click();
-    await page.getByRole('button', { name: 'Kart ekle' }).click();
+    await page.getByRole('button', { name: 'Yeni kart' }).click();
     await page.fill('input[name=title]', 'CVE-2024 incelemesi');
     await expect(page.locator('#suggest')).toContainText('alan: Güvenlik');
     await page.locator('#suggest').getByRole('button', { name: 'Uygula' }).click();
@@ -1013,7 +1028,7 @@ test.describe('nerede kalmıştım', () => {
     await open(page);
     await clearSamples(page);
     await expect(page.locator('#resume')).toBeHidden();       // hiç kart yok
-    await page.getByRole('button', { name: 'Kart ekle' }).click();
+    await page.getByRole('button', { name: 'Yeni kart' }).click();
     await page.fill('input[name=title]', 'Bitirme projesi');
     await page.fill('input[name=reason]', 'Teslim var');
     await openMore(page);
@@ -1123,7 +1138,7 @@ test.describe('bağlantılar ve zincirleme kart', () => {
 
   test('yeni kartta kendisi ve seçilenler aramada çıkmaz; çip × ile kaldırılır', async ({ page }) => {
     await twoCards(page);
-    await page.getByRole('button', { name: 'Kart ekle' }).click();
+    await page.getByRole('button', { name: 'Yeni kart' }).click();
     await page.fill('input[name=title]', 'Üçüncü');
     await page.fill('input[name=reason]', 'r');
     await openMore(page);
@@ -1240,14 +1255,14 @@ test.describe('biten kartı düzenleme', () => {
 test.describe('küçük düzeltmeler', () => {
   test('dosya seçici Türkçe: seçilen dosyanın adı görünür, form sıfırlanınca geri döner', async ({ page }) => {
     await open(page);
-    await page.getByRole('button', { name: 'Kart ekle' }).click();
+    await page.getByRole('button', { name: 'Yeni kart' }).click();
     await expect(page.locator('#file-name')).toHaveText('Dosya seçilmedi');
     await page.setInputFiles('input[name=file]', { name: 'ders-notu.txt', mimeType: 'text/plain', buffer: Buffer.from('merhaba') });
     await expect(page.locator('#file-name')).toHaveText('ders-notu.txt');
     await page.fill('input[name=title]', 'Dosyalı');
     await page.fill('input[name=reason]', 'r');
     await page.getByRole('button', { name: 'Çekmeceye koy' }).click();
-    await page.getByRole('button', { name: 'Kart ekle' }).click();
+    await page.getByRole('button', { name: 'Yeni kart' }).click();
     await expect(page.locator('#file-name')).toHaveText('Dosya seçilmedi');
   });
 
