@@ -1137,7 +1137,7 @@
     formLinks = chosen.map((c) => c.id);
     $('#link-chosen').hidden = !chosen.length;
     $('#link-chosen').replaceChildren(...chosen.map((c) => {
-      const li = el('li', '', 'link-chip chosen');
+      const li = el('li', '', 'link-chip');
       li.append(el('span', c.title));
       const remove = button('×', () => { formLinks = formLinks.filter((id) => id !== c.id); renderLinkField(); }, 'chip-x');
       remove.setAttribute('aria-label', `${c.title} bağlantısını kaldır`);
