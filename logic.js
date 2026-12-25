@@ -9,7 +9,7 @@
   const SCHEMA_VERSION = 2;
   const FADE_DAYS = 10;        // dönüş günü geçtikten sonra bu kadar gün açılmayan kart Tozlu Raf'a düşer
   const ARCHIVE_DAYS = 30;     // dönüş günü geçtikten sonra bu kadar gün açılmayan kart arşivlenir
-  const MAX_SNOOZE = 2;        // bir kart en fazla 2 kez ertelenir
+  const MAX_SNOOZE = 999;      // erteleme sayacının üst sınırı (yalnızca bozuk kayda karşı)
   const INTERVALS = [1, 3, 7, 14];   // aralıklı tekrar: gün cinsinden
   // Alanlar kullanıcıya aittir: ad, renk ve simge değiştirilebilir. Bunlar yalnızca başlangıç değerleri.
   const DEFAULT_SPACES = [
@@ -92,12 +92,12 @@
     return changed;
   }
 
-  // 2.7 ve öncesi, ileri tarihli kartları günü gelmeden arşivliyordu. Arşive elle kart konmadığı için
-  // bugünkü kurala göre arşivlik olmayan kartlar güvenle listeye geri alınır.
+  // 2.7 ve öncesi, ileri tarihli kartları günü gelmeden arşivliyordu. Bugünkü kurala göre arşivlik
+  // olmayan kartlar listeye geri alınır; kullanıcının "Artık gerekmiyor" dedikleri (dropped) arşivde kalır.
   function rescueArchived(cards, now = Date.now()) {
     let changed = 0;
     for (const c of cards) {
-      if (c.archived && !c.doneAt && daysUntouched(c, now) < ARCHIVE_DAYS) {
+      if (c.archived && !c.dropped && !c.doneAt && daysUntouched(c, now) < ARCHIVE_DAYS) {
         c.archived = false;
         delete c.archivedAt;
         changed += 1;
@@ -167,7 +167,20 @@
   function restore(c, now = Date.now()) {
     c.archived = false;
     delete c.archivedAt;
+    delete c.dropped;
     c.touchedAt = now;
+    return c;
+  }
+
+  // Günü gelen kart nedenini sorar: "Hâlâ lazım mı?" Bugün açılan kart yeniden sormaz, bitmezse ertesi gün sorar.
+  const needsAnswer = (c, now = Date.now()) =>
+    isOpen(c) && c.due <= today(now) && c.touchedAt < startOfDay(now);
+
+  // "Artık gerekmiyor": kart silinmez, arşive kalkar; oradan geri alınabilir.
+  function dropCard(c, now = Date.now()) {
+    c.archived = true;
+    c.archivedAt = now;
+    c.dropped = true;
     return c;
   }
 
@@ -199,15 +212,15 @@
     return c;
   }
 
-  // Ertelemek yalnızca günü gelmiş ve hakkı kalmış kart için
-  function canSnooze(c, now = Date.now()) {
-    return isOpen(c) && c.due <= today(now) && c.snoozes < MAX_SNOOZE;
-  }
+  // Ertelemek yalnızca günü gelmiş kart için. Kaç kez ertelendiği sayılır, soru sorulurken gösterilir.
+  const canSnooze = (c, now = Date.now()) => isOpen(c) && c.due <= today(now);
 
-  function snooze(c, now = Date.now()) {
+  function snooze(c, days = 1, now = Date.now()) {
     if (!canSnooze(c, now)) return false;
-    c.snoozes += 1;
-    c.due = today(now, 1);
+    const left = daysToExam(c, now);
+    const wait = left === null ? days : Math.max(1, Math.min(days, left));   // sınavdan sonraya kalmasın
+    c.snoozes = Math.min(c.snoozes + 1, MAX_SNOOZE);
+    c.due = today(now, wait);
     return true;
   }
 
@@ -296,6 +309,7 @@
     const pool = [];
     for (const c of cards) {
       let kind = '';
+      if (c.dropped) continue;   // kullanıcı gerekmediğini söyledi, yeniden önerilmez
       if (c.archived) kind = 'archived';
       else if (isDusty(c, now)) kind = 'dusty';
       else if (isDone(c) && !isReview(c) && dayDiff(c.doneAt, now) >= 7) kind = 'done';
@@ -522,6 +536,7 @@
       sample: raw.sample === true,
     };
     if (card.archived && num(raw.archivedAt)) card.archivedAt = num(raw.archivedAt);
+    if (card.archived && raw.dropped === true) card.dropped = true;
     if (num(raw.doneAt)) {
       card.doneAt = num(raw.doneAt);
       card.outcome = str(raw.outcome, 500).trim() || '(yazılmamış)';
@@ -797,24 +812,30 @@
     return { text: `${lines.map(foldIcs).join('\r\n')}\r\n`, count: events.length };
   }
 
-  /* ---------- Hızlı ekleme (yer imi) ---------- */
+  /* ---------- Hızlı ekleme (yer imi ve Paylaş menüsü) ---------- */
 
   // Yer imi düğmesinin kodu: açık sayfanın adresi ve başlığıyla Saklıca'yı yeni sekmede açar.
   function bookmarklet(base) {
     return `javascript:(function(){window.open(${JSON.stringify(base)}+'?url='+encodeURIComponent(location.href)+'&title='+encodeURIComponent(document.title),'_blank');})()`;
   }
 
-  // Adres çubuğundan gelen parametreler güvenilmezdir: yalnızca http(s) linki ve kısa bir başlık kabul edilir.
+  // Adres çubuğundan gelen parametreler güvenilmezdir: yalnızca http(s) linki ve düz metin kabul edilir.
+  // Android'de çoğu uygulama paylaşılan linki "url" yerine "text" içinde, bazen açıklamayla birlikte yollar.
   function parseShare(search) {
     let params;
     try { params = new URLSearchParams(search); } catch { return null; }
-    const rawUrl = (params.get('url') || '').trim();
-    const url = rawUrl.length <= 2000 && isUrl(rawUrl) ? rawUrl : '';
-    let title = (params.get('title') || '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+    const clean = (v) => v.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
+    const safe = (v) => (v.length <= 2000 && isUrl(v) ? v : '');
+    const text = (params.get('text') || '').trim();
+    const inText = (text.match(/https?:\/\/\S+/i) || [''])[0];
+    const url = safe((params.get('url') || '').trim()) || safe(inText);
+    const note = clean(inText ? text.replace(inText, ' ') : text);
+    let title = clean(params.get('title') || '') || note;
     if (!title && url) {
       try { title = new URL(url).hostname.replace(/^www\./, ''); } catch { /* yoksay */ }
     }
-    return url || title ? { title, body: url } : null;
+    title = title.slice(0, 80).trim();
+    return url || title ? { title, body: url || text.slice(0, 5000) } : null;
   }
 
   /* ---------- Örnek kartlar ---------- */
@@ -844,7 +865,7 @@
     DAY, SCHEMA_VERSION, FADE_DAYS, ARCHIVE_DAYS, MAX_SNOOZE, INTERVALS, SPACES,
     today, startOfDay, dayDiff, dateKeyToMs, lower,
     isDone, isOpen, isReview, isActive, isDusty, daysUntouched, fadeRatio, shouldArchive, archiveStale, rescueArchived,
-    touch, restore, finishCard, reviewCard, canSnooze, snooze,
+    touch, restore, needsAnswer, dropCard, finishCard, reviewCard, canSnooze, snooze,
     daysToExam, nextInterval, nextExam, parseTags, mergeTags, allTags,
     weeklyReport, bulkSetSpace, bulkAddTags, removeByIds, buildIcs, bookmarklet, parseShare,
     groups, dueList, doneList, discover,

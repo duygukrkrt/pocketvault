@@ -1,6 +1,6 @@
 /* Saklıca service worker: uygulama kabuğunu önbelleğe alır, çevrimdışı çalışmayı sağlar.
    Kart verisi burada tutulmaz; o localStorage ve IndexedDB'de kalır. */
-const CACHE = 'saklica-v3.0.0';
+const CACHE = 'saklica-v3.1.0';
 const FONTS = [
   'fonts/inter-latin-wght-normal.woff2', 'fonts/inter-latin-ext-wght-normal.woff2',
 ];
@@ -23,8 +23,12 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
+  // Paylaş menüsü ve yer imiyle gelen adresin sorgusunda kullanıcının linki ya da metni vardır.
+  // Sayfa sorgusuz istenir: içerik sunucuya gitmez, uzun metin adres sınırına takılmaz.
+  const url = new URL(request.url);
+  const source = request.mode === 'navigate' && url.search ? url.origin + url.pathname : request;
   event.respondWith(
-    fetch(request)
+    fetch(source)
       .then((response) => {
         // Yer imiyle gelen adresler (?url=...) önbelleğe yazılmaz; her biri ayrı bir kayıt olurdu
         if (response.ok && !new URL(request.url).search) {

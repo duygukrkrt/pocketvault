@@ -349,7 +349,7 @@
     const extra = details.filter(Boolean);
     const heading = el('h2');
     const head = el('div', '', 'card-head');
-    head.append(heading, ...face);
+    head.append(heading, ...face.filter(Boolean));
     li.append(head);
     if (!extra.length || selecting) { heading.textContent = card.title; return; }
 
@@ -371,15 +371,22 @@
   }
 
   // Seyrek kullanılan işlemler "⋯" menüsünde durur.
-  function moreMenu(card, onEdit) {
+  function moreMenu(card, onEdit, onFinish = null) {
     const menu = el('details', '', 'menu');
     const summary = el('summary', '⋯');
     summary.setAttribute('aria-label', `Diğer işlemler: ${card.title}`);
     const list = el('div', '', 'menu-list');
     const item = (text, action) => button(text, () => { menu.open = false; action(); });
+    if (onFinish) list.append(item('Bitirdim', onFinish));
     if (onEdit) list.append(item('Düzenle', onEdit));
     list.append(item('Sil', () => removeCard(card)));
     menu.append(summary, list);
+    // Aşağıda yer yoksa (sayfa sonu, telefondaki alt çubuk) menü yukarı açılır
+    summary.addEventListener('click', () => {
+      const nav = $('nav').getBoundingClientRect();
+      const floor = nav.top > window.innerHeight / 2 ? nav.top : window.innerHeight;
+      menu.classList.toggle('up', summary.getBoundingClientRect().bottom + 12 + list.childElementCount * 42 + 12 > floor);
+    });
     return menu;
   }
 
@@ -389,27 +396,50 @@
     const li = baseNode(card, now);
     if (card.archived) li.classList.add('archived');
     if (card.due <= PV.today(now)) li.classList.add('is-due');
-    addFace(li, card, [el('p', card.reason, 'reason'), metaLine(card, [dueText(card, now)], now)],
+    const asking = PV.needsAnswer(card, now);
+    addFace(li, card, [asking ? el('p', 'Bunu şunun için saklamıştın:', 'why') : null, el('p', card.reason, 'reason'), metaLine(card, [dueText(card, now)], now)],
       [bodyNode(card), progressNode(card), card.fileName ? fileNode(card) : null, tagsNode(card), relatedNode(card)]);
 
     const actions = el('div', '', 'actions');
     if (card.archived) {
       actions.append(button('Geri al', () => { PV.restore(card); update(); }, 'primary'));
-    } else {
-      if (PV.isDusty(card, now)) actions.append(button('İncele', () => { PV.touch(card); update(); }, 'primary'));
-      actions.append(button('Bitirdim', () => finish(card), !PV.isDusty(card, now) && card.due <= PV.today(now) ? 'primary' : ''));
-      if (!PV.isDusty(card, now) && PV.canSnooze(card, now)) {
-        actions.append(button('Ertele', () => {
-          PV.snooze(card);
+    } else if (asking) {
+      li.append(el('p', card.snoozes > 1 ? `${card.snoozes} kez erteledin. Hâlâ lazım mı?` : 'Hâlâ lazım mı?', 'ask'));
+      actions.append(
+        button('Şimdi bakıyorum', () => lookNow(card), 'primary'),
+        button('Sonra', () => askLater(card, actions)),
+        button('Artık gerekmiyor', () => {
+          PV.dropCard(card);
           update();
-          const left = PV.MAX_SNOOZE - card.snoozes;
-          toast(left ? `Yarına ertelendi. ${left} erteleme hakkın kaldı.` : 'Yarına ertelendi. Bu son erteleme hakkındı.');
-        }, 'ghost'));
-      }
+          toast('Kart arşive kalktı. Kartlar → Arşiv\'den geri alabilirsin.');
+        }),
+      );
+    } else {
+      actions.append(button('Bitirdim', () => finish(card), card.due <= PV.today(now) ? 'primary' : ''));
+      if (PV.canSnooze(card, now)) actions.append(button('Sonra', () => askLater(card, actions), 'ghost'));
     }
-    actions.append(moreMenu(card, PV.canEdit(card) ? () => { showView('cards'); showForm(true, card); } : null));
+    actions.append(moreMenu(card, PV.canEdit(card) ? () => { showView('cards'); showForm(true, card); } : null, asking ? () => finish(card) : null));
     li.append(actions);
     return li;
+  }
+
+  // "Şimdi bakıyorum": ayrıntı açılır, link varsa yeni sekmede gelir. Dönünce kartta "Bitirdim" durur.
+  function lookNow(card) {
+    PV.touch(card);
+    expanded.add(card.id);
+    if (PV.isUrl(card.body)) window.open(card.body, '_blank', 'noopener');
+    update();
+  }
+
+  // "Sonra": düğmelerin yerine ne zaman sorulacağı gelir.
+  function askLater(card, actions) {
+    const choice = (label, days) => button(label, () => {
+      PV.snooze(card, days);
+      update();
+      toast(`Tamam, ${fmtDate(card.due)} günü yeniden sorarım.`);
+    });
+    actions.replaceChildren(choice('Yarın', 1), choice('3 gün', 3), choice('1 hafta', 7), button('Vazgeç', render, 'ghost'));
+    actions.querySelector('button').focus();
   }
 
   function fileNode(card) {
@@ -1475,7 +1505,7 @@
     });
   }
 
-  // Yer imiyle gelen link ve başlık forma hazır dolar; neden alanını kullanıcı yazar.
+  // Yer imiyle ya da telefonun Paylaş menüsüyle gelen link ve başlık forma hazır dolar; neden alanını kullanıcı yazar.
   function openShared() {
     const share = PV.parseShare(location.search);
     if (!share) return;
@@ -1486,7 +1516,7 @@
     form.elements.body.value = share.body;
     updateSuggestion();
     form.elements.reason.focus();
-    toast('Link eklendi. Nedenini yaz.');
+    toast('Kaydedilmeye hazır. Nedenini yaz.');
   }
 
   /* ---------- Bağlantılar ---------- */

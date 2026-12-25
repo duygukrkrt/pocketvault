@@ -299,6 +299,10 @@ details.shelf > .help { margin-top: 0; }
 .card .body { white-space: pre-line; color: var(--ink); }
 .kicker { font-size: .75rem; font-weight: 500; color: var(--muted); margin-bottom: 4px; }
 .card .reason { color: var(--ink); }
+.why { color: var(--muted); font-size: .85rem; }
+.why + .reason { margin-top: 2px; font-weight: 500; }
+.card > .ask { margin-top: 12px; font-weight: 600; }
+.ask + .actions { margin-top: 8px; }
 .card.is-due .card-head .part:last-of-type { color: var(--exam-ink); font-weight: 600; }
 .card-head .meta .chip { margin-left: 4px; }
 
@@ -332,6 +336,7 @@ details.shelf > .help { margin-top: 0; }
   position: absolute; right: 0; top: 44px; z-index: 3; display: grid; min-width: 140px; padding: 6px;
   background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 24px -8px rgb(74 53 37 / .35);
 }
+.menu.up .menu-list { top: auto; bottom: 44px; }
 .menu-list button { border: 0; border-radius: 8px; text-align: left; font-weight: 500; }
 .menu-list button:hover { background: var(--mist); }
 .card:has(.menu[open]) { z-index: 4; }
@@ -388,7 +393,7 @@ button.small { min-height: 32px; padding: 4px 12px; font-size: .8rem; }
 .selectable { cursor: pointer; padding-left: 52px; }
 .selectable.picked { outline: 2px solid var(--accent); outline-offset: -1px; }
 .pick { position: absolute; left: 18px; top: 20px; width: 24px; height: 24px; margin: 0; cursor: pointer; }
-.selecting .card .actions, .selecting .card .menu, .selecting .recall { display: none; }
+.selecting .card .actions, .selecting .card .menu, .selecting .recall, .selecting .ask { display: none; }
 .bulk {
   position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 6;
   width: min(600px, calc(100% - 24px)); display: flex; flex-wrap: wrap; align-items: center; gap: 8px;

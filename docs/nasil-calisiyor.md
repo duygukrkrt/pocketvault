@@ -4,7 +4,7 @@
 
 1. **Kart eklenir.** `index.html` içindeki form başlığı ve nedeni alır. Gerisi isteğe bağlı. `app.js` formu okur, `logic.js` içindeki fonksiyonla kartı oluşturur.
 2. **Kart kaydedilir.** Kartlar tarayıcının `localStorage` alanına yazılır. Eklenen belgeler (en fazla 5 MB) `IndexedDB`'ye gider. Sunucu yok.
-3. **Dönüş günü gelince** kart ana sayfada "Bugün" başlığının altında çıkar. Hangi kartın bugün çıkacağını `logic.js` hesaplar.
+3. **Dönüş günü gelince** kart ana sayfada "Bugün" başlığının altında çıkar ve kaydetme nedenini gösterip "Hâlâ lazım mı?" diye sorar. Cevaplar: Şimdi bakıyorum, Sonra (yarın, 3 gün, 1 hafta), Artık gerekmiyor (arşive kalkar, silinmez). Hangi kartın bugün çıkacağını `logic.js` hesaplar.
 4. **Kart bitirilir.** "Bitirdim" deyince tek cümlelik not istenir. Kart "Tamamlananlar"a gider ve 1, 3, 7, 14 gün sonra tekrar sorulur (aralıklı tekrar).
 5. **Unutulan kart soluklaşır.** Dönüş günü geçtikten sonra 10 gün açılmayan kart Tozlu Raf'a düşer, 30 günde arşive gider. Sayaç dönüş gününden önce başlamaz.
 6. **Çevrimdışı çalışır.** `sw.js` uygulama dosyalarını önbelleğe alır, internet olmasa da site açılır.
@@ -19,7 +19,7 @@
 | `app.js` | Arayüz: düğmeler, form, listeler, kayıt. `logic.js`'i çağırır. |
 | `sw.js` | Çevrimdışı önbellek. |
 | `manifest.webmanifest` | "Ana ekrana ekle" için ad, renk ve ikonlar. |
-| `tests/` ve `e2e/` | Birim testleri (78) ve tarayıcıda çalışan testler (74). |
+| `tests/` ve `e2e/` | Birim testleri (80) ve tarayıcıda çalışan testler (77). |
 
 ## Verdiğim iki teknik karar
 
