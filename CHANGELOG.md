@@ -1,5 +1,9 @@
 # Değişiklik günlüğü
 
+## 3.4.0
+- Yeni uygulama simgesi: telefon ana ekranında, iPhone'da ve paylaşım görselinde dört vaktin çekmecesi.
+- Tarayıcı sekmesinde ve uygulamanın içinde sade "Dört vakit" logosu.
+
 ## 3.3.0
 - **Günün dört vakti:** yeşil tema kalktı. Renkler telefonun saatine göre değişir: şafak (05.00), gündüz (07.00), gün batımı (17.00), akşam (19.00).
 - Zemin yukarıdan aşağı geçişlidir ve sayfa kayınca kaymaz.
