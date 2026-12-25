@@ -677,6 +677,7 @@
   function playDrawer(card) {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return Promise.resolve();
     const box = $('#drawer-play');
+    $('#toast').hidden = true;   // önceki bildirim çekmecenin üstünü kapatmasın
     box.querySelector('.tab').textContent = card.space;
     box.querySelector('.drawer-title').textContent = card.title;
     box.hidden = false;
