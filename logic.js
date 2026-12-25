@@ -848,7 +848,7 @@
         body: 'https://owasp.org/www-project-top-ten/', space: 'Siber',
         due: today(now, 1), tags: ['owasp', 'web'], createdAt: ago(2), touchedAt: ago(2),
         lastState: 'A01 ve A02 bölümlerini okudum', nextStep: 'A03 Injection bölümünü oku' },
-      { id: 'ornek-turev', title: 'Vize öncesi: türev kuralları', reason: 'Cuma günü vize var, formülleri tekrar etmeliyim',
+      { id: 'ornek-turev', title: 'Vize öncesi: türev kuralları', reason: 'Vizeden önce formülleri tekrar etmeliyim',
         body: 'Zincir kuralı, çarpım kuralı, bölüm kuralı. Her biri için bir örnek çöz.', space: 'Ders',
         due: today(now), examAt: today(now, 4), tags: ['vize', 'matematik'], createdAt: ago(6), touchedAt: ago(3) },
       { id: 'ornek-react', title: 'React render mantığı', reason: 'Projedeki gereksiz render’ları anlamak için',
